@@ -1,0 +1,88 @@
+services:
+  gatedock:
+    image: ghcr.io/gatedock/gatedock:edge
+    ports:
+      - "8080:8080"
+    volumes:
+      - gd-data:/data
+    environment:
+      - GATEDOCK_LISTEN=:8080
+      - GATEDOCK_DB=/data/gatedock.db
+      - GATEDOCK_PUBLIC_URL=http://localhost:8080
+      - GATEDOCK_DEV=true
+    depends_on:
+      - calc-react
+      - calc-php
+      - calc-api
+      - sandbox-python
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  calc-react:
+    build: ./calc-react
+    expose:
+      - "8091"
+
+  calc-php:
+    build: ./calc-php
+    environment:
+      - GATEDOCK_DISCOVERY_KEY=dev-secret
+    expose:
+      - "8092"
+
+  calc-api:
+    build: ./calc-api
+    expose:
+      - "8093"
+
+  sandbox-python:
+    build: ./sandbox-python
+    expose:
+      - "9090"
+
+  # Sidecar that registers example Docked Apps once GateDock is healthy
+  bootstrap:
+    image: curlimages/curl:8.10.1
+    depends_on:
+      gatedock:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        # nerdctl compose ignores depends_on condition: service_healthy — wait explicitly
+        echo "Waiting for GateDock health…"
+        until curl -sf http://gatedock:8080/healthz >/dev/null; do sleep 1; done
+        echo "Waiting for example Docked Apps…"
+        until curl -sf http://calc-react:8091/healthz >/dev/null; do sleep 1; done
+        until curl -sf http://calc-php:8092/healthz >/dev/null; do sleep 1; done
+        until curl -sf http://calc-api:8093/healthz >/dev/null; do sleep 1; done
+        until curl -sf http://sandbox-python:9090/healthz >/dev/null; do sleep 1; done
+        echo "Bootstrapping example Docked Apps…"
+        curl -sf -c /tmp/cj -H 'Content-Type: application/json' \
+          -d '{"username":"admin","password":"admin"}' \
+          http://gatedock:8080/api/auth/login >/dev/null
+        curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
+          -d '{"id":"calc-react","base_url":"http://calc-react:8091","discovery_key":"dev-secret"}' \
+          http://gatedock:8080/apps/inventory/api/apps || true
+        curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
+          -d '{"id":"calc-php","base_url":"http://calc-php:8092","discovery_key":"dev-secret"}' \
+          http://gatedock:8080/apps/inventory/api/apps || true
+        curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
+          -d '{"id":"calc-api","base_url":"http://calc-api:8093","discovery_key":"dev-secret"}' \
+          http://gatedock:8080/apps/inventory/api/apps || true
+        curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
+          -d '{"id":"sandbox","base_url":"http://sandbox-python:9090"}' \
+          http://gatedock:8080/apps/inventory/api/apps || true
+        curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/calc-react/refresh || true
+        curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/calc-php/refresh || true
+        curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/calc-api/refresh || true
+        curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/sandbox/refresh || true
+        echo "Done. Open http://localhost:8080  (admin / admin)"
+
+volumes:
+  gd-data:
