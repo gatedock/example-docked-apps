@@ -1,0 +1,16 @@
+# Dependencies and build output
+node_modules/
+dist/
+bin/
+__pycache__/
+*.pyc
+
+# Local data
+*.db
+*.db-shm
+*.db-wal
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store

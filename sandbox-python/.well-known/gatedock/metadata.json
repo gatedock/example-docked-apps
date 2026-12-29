@@ -1,0 +1,87 @@
+{
+  "discoveryVersion": "0.5",
+  "id": "sandbox",
+  "name": "GateDock Sandbox",
+  "version": "0.1.0",
+  "defaultUIMode": "server-rendered",
+  "packages": {
+    "python": "3"
+  },
+  "navigation": [
+    {
+      "category": "Sandbox",
+      "label": "Request Inspector",
+      "path": "/inspect",
+      "order": 10,
+      "icon": "search"
+    },
+    {
+      "category": "Sandbox",
+      "label": "Windows Demo",
+      "path": "/windows",
+      "requiredPermission": "/Sandbox/Windows",
+      "order": 20,
+      "icon": "app-window"
+    }
+  ],
+  "permissions": [
+    {
+      "path": "/Routes/{app-id}/inspect",
+      "label": "Request Inspector page"
+    },
+    {
+      "path": "/Routes/{app-id}/windows",
+      "label": "Windows Demo page"
+    },
+    {
+      "path": "/Routes/{app-id}/windows/detail",
+      "label": "Windows Demo detail window"
+    },
+    {
+      "path": "/Routes/{app-id}/api/whoami",
+      "label": "API: whoami"
+    },
+    {
+      "path": "/Routes/{app-id}/api/accounts",
+      "label": "API: list accounts"
+    },
+    {
+      "path": "/Routes/{app-id}/api/echo",
+      "label": "API: echo"
+    },
+    {
+      "path": "/Sandbox/Windows",
+      "label": "Windows Demo feature (extra nav requirement)"
+    },
+    {
+      "path": "/Sandbox/Accounts",
+      "label": "Sandbox Accounts",
+      "childrenEndpoint": "/api/permissions/accounts"
+    }
+  ],
+  "roles": [
+    {
+      "slug": "viewer",
+      "name": "Sandbox Viewer",
+      "description": "Can open the sandbox Pages",
+      "permissions": [
+        "/Routes/{app-id}/inspect",
+        "/Routes/{app-id}/windows",
+        "/Routes/{app-id}/windows/detail",
+        "/Sandbox/Windows"
+      ]
+    },
+    {
+      "slug": "api-user",
+      "name": "Sandbox API User",
+      "description": "Can call the sandbox JSON API",
+      "permissions": [
+        "/Routes/{app-id}/api/whoami",
+        "/Routes/{app-id}/api/accounts",
+        "/Routes/{app-id}/api/echo"
+      ]
+    }
+  ],
+  "openapi": "openapi.json",
+  "health": "/healthz"
+}

@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build example apps
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: calc-react/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PHP
+        run: sudo apt-get update && sudo apt-get install -y php-cli
+
+      - name: Build calc-react
+        working-directory: calc-react
+        run: |
+          npm ci
+          npm run build
+          go build -o calc-react ./server
+
+      - name: Build and test calc-api
+        working-directory: calc-api
+        run: |
+          go test ./...
+          go build -o calc-api .
+
+      - name: Lint calc-php
+        run: php -l calc-php/router.php
+
+      - name: Compile sandbox-python
+        run: python3 -m py_compile sandbox-python/server.py
+
+  docking:
+    name: Validate Docking Protocol via GateDock
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # GateDock discovery is the real metadata parser. Importing
+      # github.com/gatedock/gatedock/internal/discovery is not possible, and
+      # the Gateway has no standalone validate command. CI starts the
+      # published image, registers each app, and asserts healthy + nav Pages.
+      - name: Obtain GateDock image
+        run: |
+          set -euo pipefail
+          if docker pull ghcr.io/gatedock/gatedock:edge; then
+            echo "pulled ghcr.io/gatedock/gatedock:edge"
+          else
+            echo "published image is not pullable; building GateDock from gatedock/gatedock main"
+            git clone --depth 1 https://github.com/gatedock/gatedock.git /tmp/gatedock
+            docker build -t ghcr.io/gatedock/gatedock:edge /tmp/gatedock
+          fi
+
+      - name: Start Compose stack
+        run: docker compose up --build -d
+
+      - name: Wait for bootstrap
+        run: |
+          set -euo pipefail
+          docker compose wait bootstrap
+          docker compose logs bootstrap
+          code=$(docker compose ps -a --format '{{.Service}} {{.ExitCode}}' | awk '$1=="bootstrap"{print $2}')
+          if [ "${code}" != "0" ]; then
+            echo "bootstrap exited ${code}"
+            docker compose logs
+            exit 1
+          fi
+
+      - name: Assert healthy apps and admin nav Pages
+        run: python3 tools/validate/check_docked.py http://127.0.0.1:8080
+
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs
