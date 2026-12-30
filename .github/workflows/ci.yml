@@ -45,8 +45,12 @@ jobs:
           go test ./...
           go build -o calc-api .
 
-      - name: Lint calc-php
-        run: php -l calc-php/router.php
+      - name: Lint PHP apps
+        run: |
+          php -l calc-php/router.php
+          php -l verify-php/index.php
+          php -l verify-php/src/AssertionVerifier.php
+          php -l verify-php/src/Controller.php
 
       - name: Compile sandbox-python
         run: python3 -m py_compile sandbox-python/server.py
@@ -69,13 +73,14 @@ jobs:
       - name: Obtain GateDock image
         run: |
           set -euo pipefail
-          if docker pull ghcr.io/gatedock/gatedock:edge; then
-            echo "pulled ghcr.io/gatedock/gatedock:edge"
+          # Signed discovery assertions land with gatedock/gatedock#103.
+          # Prefer that branch while it is open; otherwise build main.
+          if git ls-remote --exit-code --heads https://github.com/gatedock/gatedock.git cursor/signed-discovery-assertions-24e4 >/dev/null; then
+            git clone --depth 1 --branch cursor/signed-discovery-assertions-24e4 https://github.com/gatedock/gatedock.git /tmp/gatedock
           else
-            echo "published image is not pullable; building GateDock from gatedock/gatedock main"
             git clone --depth 1 https://github.com/gatedock/gatedock.git /tmp/gatedock
-            docker build -t ghcr.io/gatedock/gatedock:edge /tmp/gatedock
           fi
+          docker build -t ghcr.io/gatedock/gatedock:edge /tmp/gatedock
 
       - name: Start Compose stack
         run: docker compose up --build -d

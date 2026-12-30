@@ -15,6 +15,7 @@ services:
       - calc-php
       - calc-api
       - sandbox-python
+      - verify-php
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 5s
@@ -28,8 +29,6 @@ services:
 
   calc-php:
     build: ./calc-php
-    environment:
-      - GATEDOCK_DISCOVERY_KEY=dev-secret
     expose:
       - "8092"
 
@@ -42,6 +41,16 @@ services:
     build: ./sandbox-python
     expose:
       - "9090"
+
+  verify-php:
+    build: ./verify-php
+    environment:
+      - GATEDOCK_ISSUERS=http://localhost:8080
+      - GATEDOCK_JWKS_URL=http://gatedock:8080/.well-known/jwks.json
+      - GATEDOCK_APP_ID=verify-php
+      - GATEDOCK_AUDIENCES=http://verify-php:8094
+    expose:
+      - "8094"
 
   # Sidecar that registers example Docked Apps once GateDock is healthy
   bootstrap:
@@ -62,26 +71,31 @@ services:
         until curl -sf http://calc-php:8092/healthz >/dev/null; do sleep 1; done
         until curl -sf http://calc-api:8093/healthz >/dev/null; do sleep 1; done
         until curl -sf http://sandbox-python:9090/healthz >/dev/null; do sleep 1; done
+        until curl -sf http://verify-php:8094/healthz >/dev/null; do sleep 1; done
         echo "Bootstrapping example Docked Apps…"
         curl -sf -c /tmp/cj -H 'Content-Type: application/json' \
           -d '{"username":"admin","password":"admin"}' \
           http://gatedock:8080/api/auth/login >/dev/null
         curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
-          -d '{"id":"calc-react","base_url":"http://calc-react:8091","discovery_key":"dev-secret"}' \
+          -d '{"id":"calc-react","base_url":"http://calc-react:8091"}' \
           http://gatedock:8080/apps/inventory/api/apps || true
         curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
-          -d '{"id":"calc-php","base_url":"http://calc-php:8092","discovery_key":"dev-secret"}' \
+          -d '{"id":"calc-php","base_url":"http://calc-php:8092"}' \
           http://gatedock:8080/apps/inventory/api/apps || true
         curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
-          -d '{"id":"calc-api","base_url":"http://calc-api:8093","discovery_key":"dev-secret"}' \
+          -d '{"id":"calc-api","base_url":"http://calc-api:8093"}' \
           http://gatedock:8080/apps/inventory/api/apps || true
         curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
           -d '{"id":"sandbox","base_url":"http://sandbox-python:9090"}' \
+          http://gatedock:8080/apps/inventory/api/apps || true
+        curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
+          -d '{"id":"verify-php","base_url":"http://verify-php:8094"}' \
           http://gatedock:8080/apps/inventory/api/apps || true
         curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/calc-react/refresh || true
         curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/calc-php/refresh || true
         curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/calc-api/refresh || true
         curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/sandbox/refresh || true
+        curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/verify-php/refresh || true
         echo "Done. Open http://localhost:8080  (admin / admin)"
 
 volumes:

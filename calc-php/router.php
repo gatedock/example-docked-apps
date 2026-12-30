@@ -2,16 +2,6 @@
 declare(strict_types=1);
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-$key = getenv('GATEDOCK_DISCOVERY_KEY') ?: 'dev-secret';
-
-function discovery_authorized(string $key): bool
-{
-    if ($key === '') {
-        return true;
-    }
-    $got = $_SERVER['HTTP_X_GATEDOCK_DISCOVERY_KEY'] ?? '';
-    return hash_equals($key, $got);
-}
 
 function send_json(mixed $data, int $status = 200): void
 {
@@ -28,11 +18,6 @@ if ($path === '/healthz') {
 }
 
 if ($path === '/.well-known/gatedock/metadata.json') {
-    if (!discovery_authorized($key)) {
-        http_response_code(403);
-        echo 'forbidden';
-        exit;
-    }
     send_json([
         'discoveryVersion' => '0.5',
         'name' => 'PHP Calculator',
@@ -49,11 +34,6 @@ if ($path === '/.well-known/gatedock/metadata.json') {
 }
 
 if ($path === '/.well-known/gatedock/nav.json') {
-    if (!discovery_authorized($key)) {
-        http_response_code(403);
-        echo 'forbidden';
-        exit;
-    }
     send_json([[
         'category' => 'Calculators',
         'label' => 'PHP Calculator',
@@ -65,11 +45,6 @@ if ($path === '/.well-known/gatedock/nav.json') {
 }
 
 if ($path === '/.well-known/gatedock/roles.json') {
-    if (!discovery_authorized($key)) {
-        http_response_code(403);
-        echo 'forbidden';
-        exit;
-    }
     send_json([[
         'slug' => 'user',
         'name' => 'Calculator User',
@@ -78,11 +53,6 @@ if ($path === '/.well-known/gatedock/roles.json') {
 }
 
 if ($path === '/api/permissions.php' || $path === '/.well-known/gatedock/permissions.json') {
-    if (!discovery_authorized($key)) {
-        http_response_code(403);
-        echo 'forbidden';
-        exit;
-    }
     send_json([
         ['path' => '/Routes/{app-id}', 'label' => 'Calculator'],
     ]);

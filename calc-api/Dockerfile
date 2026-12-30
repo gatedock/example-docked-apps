@@ -9,4 +9,4 @@ WORKDIR /app
 COPY --from=build /out/calc-api /app/calc-api
 EXPOSE 8093
 ENTRYPOINT ["/app/calc-api"]
-CMD ["--listen=:8093", "--discovery-key=dev-secret"]
+CMD ["--listen=:8093"]

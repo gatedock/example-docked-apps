@@ -20,14 +20,14 @@ Discovery metadata has no `routes` key. The Gateway authorizes `/apps/calc-api/<
 cd calc-api
 go test ./...
 go build -o calc-api .
-./calc-api --listen :8093 --discovery-key dev-secret
+./calc-api --listen :8093
 ```
 
 Direct checks:
 
 | URL | What it is |
 |---|---|
-| http://localhost:8093/.well-known/gatedock/metadata.json | Docking Protocol document (send header `X-GateDock-Discovery-Key: dev-secret`) |
+| http://localhost:8093/.well-known/gatedock/metadata.json | Docking Protocol document |
 | http://localhost:8093/healthz | Health check |
 | http://localhost:8093/openapi.json | OpenAPI 3 document |
 | http://localhost:8093/api/add?a=12&b=30 | Add two numbers |
@@ -37,14 +37,14 @@ Direct checks:
 With a local GateDock from [gatedock/gatedock](https://github.com/gatedock/gatedock):
 
 ```bash
-./scripts/dev.sh --app calc-api=http://localhost:8093,key=dev-secret
+./scripts/dev.sh --app calc-api=http://localhost:8093
 ```
 
 Or register it in **Admin → Docked Apps**:
 
-| Instance id | Base URL | Discovery key |
-|---|---|---|
-| `calc-api` | `http://localhost:8093` | `dev-secret` |
+| Instance id | Base URL |
+|---|---|
+| `calc-api` | `http://localhost:8093` |
 
 The repo Compose stack starts this app and registers it automatically. Sign in at http://localhost:8080 with `admin` / `admin`. **API Calculator** does not appear in the sidebar. Create a PAT in **IAM Admin**, then:
 

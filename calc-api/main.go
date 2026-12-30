@@ -13,13 +13,12 @@ import (
 
 func main() {
 	addr := flag.String("listen", ":8093", "listen address")
-	key := flag.String("discovery-key", "dev-secret", "App Discovery shared secret")
 	flag.Parse()
 
-	app := &API{Key: *key}
+	app := &API{}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/.well-known/gatedock/metadata.json", app.requireKey(app.discovery))
-	mux.HandleFunc("/.well-known/gatedock/permissions.json", app.requireKey(app.permissions))
+	mux.HandleFunc("/.well-known/gatedock/metadata.json", app.discovery)
+	mux.HandleFunc("/.well-known/gatedock/permissions.json", app.permissions)
 	mux.HandleFunc("/openapi.json", app.openapi)
 	mux.HandleFunc("/mcp", app.mcp)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -33,19 +32,7 @@ func main() {
 }
 
 // API is the headless calculator Docked App.
-type API struct {
-	Key string
-}
-
-func (a *API) requireKey(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if a.Key != "" && r.Header.Get("X-GateDock-Discovery-Key") != a.Key {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		next(w, r)
-	}
-}
+type API struct{}
 
 func (a *API) discovery(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{
