@@ -1,0 +1,31 @@
+{
+    "name": "gatedock/verify-php",
+    "description": "Example GateDock Docked App that verifies X-GateDock-Assertion",
+    "type": "project",
+    "license": "Apache-2.0",
+    "require": {
+        "php": ">=8.1",
+        "ext-sodium": "*",
+        "firebase/php-jwt": "^7.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.6 || ^10.5 || ^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "GateDock\\": "src/GateDock/",
+            "VerifyPhp\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "VerifyPhp\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

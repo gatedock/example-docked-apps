@@ -1,40 +1,126 @@
 # PHP Assertion Verifier
 
-Server-rendered example that verifies `X-GateDock-Assertion` on every request. `index.php` is the single front controller; `Controller` handles each route.
+Server-rendered Docked App that verifies the Gateway `X-GateDock-Assertion` Ed25519 JWT on every request except `/healthz`. Discovery documents require `caller_type=gateway`. Pages and the JSON API require a user assertion.
 
-This app talks to GateDock only over HTTP and the Docking Protocol. It has no dependency on the core repository.
+This is the example to copy when a Docked App must not trust unsigned identity headers. The calculator and sandbox apps in this repository are intentionally open demos and do not verify assertions.
 
-## What it demonstrates
+## Layout
 
-- Front-controller routing in one script
-- JWKS fetch and cache, with refetch on an unknown `kid`
-- `alg` pinned to `EdDSA`
-- Trusted issuer list (`GATEDOCK_ISSUERS`)
-- Audience check against `GATEDOCK_APP_ID` or `GATEDOCK_AUDIENCES`
-- Discovery endpoints require `caller_type=gateway`
-- Optional `GATEDOCK_SKIP_AUDIENCE=1` logs a startup warning and is safe only on a private network reachable only by the Gateway
+| Path | Role |
+|---|---|
+| `public/index.php` | Front controller. Every request enters here, including `/.well-known/gatedock/metadata.json`. |
+| `src/App.php` | Routes to controllers and maps verification failures to `401 {"error":"unauthorized"}`. |
+| `src/Controller/` | Health, discovery, home page, and `/api/whoami`. |
+| `src/GateDock/AssertionVerifier.php` | Self-contained verifier. Copy this class into a legacy PHP app. |
+| `tests/AssertionVerifierTest.php` | PHPUnit coverage for the claim contract. |
+
+## Verification
+
+`AssertionVerifier` uses [firebase/php-jwt](https://github.com/firebase/php-jwt):
+
+1. Pin `alg` to `EdDSA` (libsodium). HS256 / `none` / other algorithms are rejected.
+2. Load the Gateway JWKS from `GATEDOCK_JWKS_URL` (`/.well-known/jwks.json`), cache it in a file (and APCu when available), and refetch once on an unknown `kid`. Or pin `GATEDOCK_PUBLIC_KEY`.
+3. Check `iss` is in `GATEDOCK_ISSUERS` (comma-separated).
+4. Check `aud` (string or array) contains `GATEDOCK_APP_ID` or any of `GATEDOCK_AUDIENCES` (comma-separated base URLs). URL audiences are normalized: lowercase scheme and host, drop the default port and a trailing slash.
+5. Check `exp` with a few seconds of leeway.
+6. Discovery endpoints require `caller_type == gateway`. Other routes require a user assertion.
+
+`GATEDOCK_SKIP_AUDIENCE=1` skips the `aud` check and logs a loud startup warning. Use that only on a private network reachable solely by the Gateway. Without `aud`, a compromised app on the same Gateway can replay a user's assertion to another app within its TTL.
+
+Missing or invalid assertions get HTTP 401 and `{"error":"unauthorized"}`. The response does not include the verification error.
+
+| Variable | Meaning |
+|---|---|
+| `GATEDOCK_ISSUERS` | Trusted Gateway issuer URLs (`iss` claim). Compose uses `http://localhost:8080`. |
+| `GATEDOCK_JWKS_URL` | Where this process fetches JWKS. Compose uses `http://gatedock:8080/.well-known/jwks.json`. |
+| `GATEDOCK_PUBLIC_KEY` | Optional pinned key instead of JWKS. |
+| `GATEDOCK_APP_ID` | Instance id, `verify-php` in the examples. |
+| `GATEDOCK_AUDIENCES` | This app's registered base URLs. |
+| `GATEDOCK_SKIP_AUDIENCE` | `1` to skip `aud`. |
 
 ## Run it
 
 ```bash
 cd verify-php
+composer install
+composer test   # or: vendor/bin/phpunit
 GATEDOCK_ISSUERS=http://localhost:8080 \
 GATEDOCK_JWKS_URL=http://localhost:8080/.well-known/jwks.json \
 GATEDOCK_APP_ID=verify-php \
 GATEDOCK_AUDIENCES=http://localhost:8094 \
-php -S 127.0.0.1:8094 index.php
+php -S 127.0.0.1:8094 -t public public/index.php
 ```
 
-Direct visits without a Gateway assertion return 401. Dock the app and open it from the Console.
+Direct checks:
+
+| URL | What it is |
+|---|---|
+| http://localhost:8094/healthz | Health check (no assertion) |
+| http://localhost:8094/.well-known/gatedock/metadata.json | Docking Protocol document (Gateway discovery assertion) |
+| http://localhost:8094/ | Verified identity page (user assertion) |
+| http://localhost:8094/api/whoami | Verified claims as JSON |
+
+A request with no assertion returns 401. Open the page through GateDock at `/apps/verify-php/`.
+
+### nginx
+
+Document root is `public/`. Send every request to the front controller:
+
+```nginx
+server {
+    listen 8094;
+    root /var/www/verify-php/public;
+    index index.php;
+
+    location / {
+        try_files $uri /index.php$is_args$args;
+    }
+
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+    }
+}
+```
+
+Because `index.php` is the only PHP script under `public/`, `try_files` is enough: `/.well-known/gatedock/metadata.json` is not a real file and is rewritten to `index.php`.
+
+### Apache
+
+```apache
+DocumentRoot /var/www/verify-php/public
+<Directory /var/www/verify-php/public>
+    AllowOverride All
+    Require all granted
+    FallbackResource /index.php
+</Directory>
+```
+
+Or with rewrite:
+
+```apache
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ /index.php [L]
+```
 
 ## Dock it
+
+The Gateway signs discovery fetches with `X-GateDock-Assertion` (`caller_type=gateway`, `aud` = app id and registered base URL). User assertions use the same audience array.
+
+With a local GateDock from [gatedock/gatedock](https://github.com/gatedock/gatedock):
 
 ```bash
 ./scripts/dev.sh --app verify-php=http://localhost:8094
 ```
 
+Or register it in **Admin → Docked Apps**:
+
 | Instance id | Base URL |
 |---|---|
 | `verify-php` | `http://localhost:8094` |
 
-When GateDock runs in Compose, set `GATEDOCK_JWKS_URL` to a URL the app can reach (`http://gatedock:8080/.well-known/jwks.json`) and keep `GATEDOCK_ISSUERS` equal to the Gateway issuer (`GATEDOCK_PUBLIC_URL`).
+The repo Compose stack starts this app and registers it automatically. Sign in at http://localhost:8080 with `admin` / `admin` and open **Identity → Verified Identity**.
+
+When GateDock runs in Compose, the Gateway must use a URL it can reach (`http://verify-php:8094` on the Compose network). Set `GATEDOCK_ISSUERS` to the Gateway public URL (`iss`) and `GATEDOCK_JWKS_URL` to a JWKS address this container can reach.

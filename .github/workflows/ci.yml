@@ -29,8 +29,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install PHP
-        run: sudo apt-get update && sudo apt-get install -y php-cli
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: sodium, curl, mbstring
+          tools: composer
+          coverage: none
 
       - name: Build calc-react
         working-directory: calc-react
@@ -45,12 +49,16 @@ jobs:
           go test ./...
           go build -o calc-api .
 
-      - name: Lint PHP apps
+      - name: Lint calc-php
+        run: php -l calc-php/router.php
+
+      - name: Install, lint, and test verify-php
+        working-directory: verify-php
         run: |
-          php -l calc-php/router.php
-          php -l verify-php/index.php
-          php -l verify-php/src/AssertionVerifier.php
-          php -l verify-php/src/Controller.php
+          composer install --no-interaction --prefer-dist
+          php -l public/index.php
+          php -l src/GateDock/AssertionVerifier.php
+          vendor/bin/phpunit
 
       - name: Compile sandbox-python
         run: python3 -m py_compile sandbox-python/server.py
@@ -73,14 +81,13 @@ jobs:
       - name: Obtain GateDock image
         run: |
           set -euo pipefail
-          # Signed discovery assertions land with gatedock/gatedock#103.
-          # Prefer that branch while it is open; otherwise build main.
-          if git ls-remote --exit-code --heads https://github.com/gatedock/gatedock.git cursor/signed-discovery-assertions-24e4 >/dev/null; then
-            git clone --depth 1 --branch cursor/signed-discovery-assertions-24e4 https://github.com/gatedock/gatedock.git /tmp/gatedock
+          if docker pull ghcr.io/gatedock/gatedock:edge; then
+            echo "pulled ghcr.io/gatedock/gatedock:edge"
           else
+            echo "published image is not pullable; building GateDock from gatedock/gatedock main"
             git clone --depth 1 https://github.com/gatedock/gatedock.git /tmp/gatedock
+            docker build -t ghcr.io/gatedock/gatedock:edge /tmp/gatedock
           fi
-          docker build -t ghcr.io/gatedock/gatedock:edge /tmp/gatedock
 
       - name: Start Compose stack
         run: docker compose up --build -d

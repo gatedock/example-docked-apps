@@ -78,7 +78,7 @@ The Gateway sends both plain identity headers and the assertion:
 | `X-GateDock-Name` | Display name |
 | `X-GateDock-Caller-Type` | `user`, `pat`, `obo`, or `service` |
 | `X-GateDock-Request-ID` and `X-Request-Id` | Correlation id, also in the audit record |
-| `X-GateDock-Assertion` | 60-second Ed25519 JWT with the same identity; `aud` is the instance id and normalized registered base URL |
+| `X-GateDock-Assertion` | 60-second Ed25519 JWT with the same identity; `aud` is the instance id |
 | `X-GateDock-Embedded` | `1` when rendered inside the Web Console |
 
 The Gateway strips any `X-GateDock-*` headers, cookies, and `Authorization` sent by the caller before
@@ -213,7 +213,7 @@ From a clone of [gatedock/gatedock](https://github.com/gatedock/gatedock), after
 4. Click **Add**. GateDock fetches `/.well-known/gatedock/metadata.json` from that base URL.
 5. Reload the Console page. The sidebar is rebuilt on a full page load.
 
-The Add form takes the instance id and base URL.
+The sandbox is an intentionally open demo: it does not verify `X-GateDock-Assertion`. For a PHP Docked App that verifies Gateway assertions, see [`../verify-php/`](../verify-php/).
 
 After you edit `metadata.json`, click **Refresh** on the `sandbox` row (or **Refresh Discovery**), then reload the Console.
 
@@ -242,7 +242,7 @@ that POST are `discovery_path`, `nav_prefix`, and `category_override`.
 The dev admin has `/*`, so it can open everything below.
 
 - **Sidebar:** a **Sandbox** category with **Request Inspector** and **Windows Demo**.
-- **Request Inspector:** the identity headers and the decoded assertion, with `aud` containing `sandbox` and the normalized registered base URL.
+- **Request Inspector:** the identity headers and the decoded assertion, with `aud` equal to `sandbox`.
   The sandbox terminal shows `assertion=present`.
 - **Windows Demo:** open the detail Page in each size, as a floating window and as a modal. Try
   **Save and close** versus **Cancel** and watch the `changed` value in the log. Type in Note, then close, to see the unsaved-changes prompt.

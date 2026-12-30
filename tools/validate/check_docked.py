@@ -31,7 +31,7 @@ EXPECTED_NAV = {
     ("calc-php", "PHP Calculator"),
     ("sandbox", "Request Inspector"),
     ("sandbox", "Windows Demo"),
-    ("verify-php", "PHP Assertion Verifier"),
+    ("verify-php", "Verified Identity"),
 }
 
 
