@@ -1,0 +1,5 @@
+README.md
+tests
+phpunit.xml
+.phpunit.result.cache
+vendor

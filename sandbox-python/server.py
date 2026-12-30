@@ -200,7 +200,7 @@ def render_inspector(handler) -> bytes:
   <pre style="white-space: pre-wrap; word-break: break-all;">{html.escape(assertion)}</pre>
   <p>Claim names: <code>uid</code>, <code>username</code>, <code>email</code>, <code>name</code>,
      <code>caller_type</code>, <code>principal_type</code>, <code>request_id</code>, plus the
-     registered <code>iss</code>, <code>aud</code> (the Docked App instance id), <code>iat</code>,
+     registered <code>iss</code>, <code>aud</code> (the Docked App instance id and normalized base URL), <code>iat</code>,
      <code>exp</code> (60 seconds after <code>iat</code>) and <code>jti</code>.
      Public keys: <a href="/.well-known/jwks.json" target="_blank"><code>/.well-known/jwks.json</code></a>
      on the GateDock host.</p>

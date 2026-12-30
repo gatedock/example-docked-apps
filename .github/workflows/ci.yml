@@ -29,8 +29,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install PHP
-        run: sudo apt-get update && sudo apt-get install -y php-cli
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: sodium, curl, mbstring
+          tools: composer
+          coverage: none
 
       - name: Build calc-react
         working-directory: calc-react
@@ -47,6 +51,14 @@ jobs:
 
       - name: Lint calc-php
         run: php -l calc-php/router.php
+
+      - name: Install, lint, and test verify-php
+        working-directory: verify-php
+        run: |
+          composer install --no-interaction --prefer-dist
+          php -l public/index.php
+          php -l src/GateDock/AssertionVerifier.php
+          vendor/bin/phpunit
 
       - name: Compile sandbox-python
         run: python3 -m py_compile sandbox-python/server.py

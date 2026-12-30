@@ -20,4 +20,4 @@ COPY --from=build /out/calc-react /app/calc-react
 COPY --from=ui /src/dist /app/dist
 EXPOSE 8091
 ENTRYPOINT ["/app/calc-react"]
-CMD ["--listen=:8091", "--static=/app/dist", "--discovery-key=dev-secret"]
+CMD ["--listen=:8091", "--static=/app/dist"]
