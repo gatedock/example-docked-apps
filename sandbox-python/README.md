@@ -213,7 +213,7 @@ From a clone of [gatedock/gatedock](https://github.com/gatedock/gatedock), after
 4. Click **Add**. GateDock fetches `/.well-known/gatedock/metadata.json` from that base URL.
 5. Reload the Console page. The sidebar is rebuilt on a full page load.
 
-The Add form has no discovery key field, and the sandbox does not require one.
+The sandbox is an intentionally open demo: it does not verify `X-GateDock-Assertion`. For a PHP Docked App that verifies Gateway assertions, see [`../verify-php/`](../verify-php/).
 
 After you edit `metadata.json`, click **Refresh** on the `sandbox` row (or **Refresh Discovery**), then reload the Console.
 
@@ -235,7 +235,7 @@ curl -s -b /tmp/gd-cookies -X POST http://localhost:8080/apps/inventory/api/apps
 ```
 
 Use `http://host.lima.internal:9090` as `base_url` when GateDock runs in compose. Optional fields on
-that POST are `discovery_path`, `discovery_key`, `nav_prefix`, and `category_override`.
+that POST are `discovery_path`, `nav_prefix`, and `category_override`.
 
 ## What to look at after docking
 

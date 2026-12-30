@@ -15,7 +15,6 @@ import (
 
 func main() {
 	addr := flag.String("listen", ":8091", "listen address")
-	key := flag.String("discovery-key", "dev-secret", "App Discovery shared secret")
 	static := flag.String("static", "dist", "directory of built React assets")
 	flag.Parse()
 
@@ -27,10 +26,10 @@ func main() {
 		log.Fatalf("static dir %s not found; build the React app first (npm run build)", abs)
 	}
 
-	app := &server{key: *key, static: abs}
+	app := &server{static: abs}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/.well-known/gatedock/metadata.json", app.requireKey(app.discovery))
-	mux.HandleFunc("/.well-known/gatedock/permissions.json", app.requireKey(app.permissions))
+	mux.HandleFunc("/.well-known/gatedock/metadata.json", app.discovery)
+	mux.HandleFunc("/.well-known/gatedock/permissions.json", app.permissions)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
@@ -43,18 +42,7 @@ func main() {
 }
 
 type server struct {
-	key    string
 	static string
-}
-
-func (s *server) requireKey(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if s.key != "" && r.Header.Get("X-GateDock-Discovery-Key") != s.key {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		next(w, r)
-	}
 }
 
 func (s *server) discovery(w http.ResponseWriter, r *http.Request) {

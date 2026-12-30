@@ -9,7 +9,7 @@ import (
 )
 
 func TestAddGET(t *testing.T) {
-	app := &API{Key: "secret"}
+	app := &API{}
 	req := httptest.NewRequest(http.MethodGet, "/api/add?a=12&b=30", nil)
 	req.Header.Set("X-GateDock-User", "admin")
 	req.Header.Set("X-GateDock-Assertion", "demo")
@@ -57,21 +57,13 @@ func TestAddInvalid(t *testing.T) {
 	}
 }
 
-func TestDiscoveryRequiresKey(t *testing.T) {
-	app := &API{Key: "secret"}
+func TestDiscoveryOpen(t *testing.T) {
+	app := &API{}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/.well-known/gatedock/metadata.json", app.requireKey(app.discovery))
+	mux.HandleFunc("/.well-known/gatedock/metadata.json", app.discovery)
 
 	rr := httptest.NewRecorder()
 	mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/.well-known/gatedock/metadata.json", nil))
-	if rr.Code != 403 {
-		t.Fatalf("expected 403, got %d", rr.Code)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/.well-known/gatedock/metadata.json", nil)
-	req.Header.Set("X-GateDock-Discovery-Key", "secret")
-	rr = httptest.NewRecorder()
-	mux.ServeHTTP(rr, req)
 	if rr.Code != 200 {
 		t.Fatalf("status %d body %s", rr.Code, rr.Body.String())
 	}

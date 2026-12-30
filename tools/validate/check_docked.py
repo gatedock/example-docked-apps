@@ -23,6 +23,7 @@ EXPECTED_APPS = {
     "calc-php": {"ui_mode": "server-rendered", "healthy": True},
     "calc-api": {"ui_mode": "api-only", "healthy": True},
     "sandbox": {"ui_mode": "server-rendered", "healthy": True},
+    "verify-php": {"ui_mode": "server-rendered", "healthy": True},
 }
 
 EXPECTED_NAV = {
@@ -30,6 +31,7 @@ EXPECTED_NAV = {
     ("calc-php", "PHP Calculator"),
     ("sandbox", "Request Inspector"),
     ("sandbox", "Windows Demo"),
+    ("verify-php", "Verified Identity"),
 }
 
 

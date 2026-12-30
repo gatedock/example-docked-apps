@@ -4,6 +4,8 @@ Server-rendered UI Mode calculator. GateDock embeds the HTML form in a same-orig
 
 This app talks to GateDock only over HTTP and the Docking Protocol (`/.well-known/gatedock/metadata.json`). It has no dependency on the core repository.
 
+This is an intentionally open demo: discovery documents and the form do not verify `X-GateDock-Assertion`. Anyone who can reach the process can read them. For a PHP Docked App that verifies Gateway assertions, see [`../verify-php/`](../verify-php/).
+
 ## What it demonstrates
 
 - `defaultUIMode`: `server-rendered`
@@ -18,14 +20,14 @@ Discovery metadata has no `routes` key. The Gateway authorizes `/apps/calc-php/<
 
 ```bash
 cd calc-php
-GATEDOCK_DISCOVERY_KEY=dev-secret php -S 127.0.0.1:8092 router.php
+php -S 127.0.0.1:8092 router.php
 ```
 
 Direct checks:
 
 | URL | What it is |
 |---|---|
-| http://localhost:8092/.well-known/gatedock/metadata.json | Docking Protocol document (send header `X-GateDock-Discovery-Key: dev-secret`) |
+| http://localhost:8092/.well-known/gatedock/metadata.json | Docking Protocol document |
 | http://localhost:8092/healthz | Health check |
 | http://localhost:8092/ | Calculator form |
 
@@ -34,14 +36,14 @@ Direct checks:
 With a local GateDock from [gatedock/gatedock](https://github.com/gatedock/gatedock):
 
 ```bash
-./scripts/dev.sh --app calc-php=http://localhost:8092,key=dev-secret
+./scripts/dev.sh --app calc-php=http://localhost:8092
 ```
 
 Or register it in **Admin → Docked Apps**:
 
-| Instance id | Base URL | Discovery key |
-|---|---|---|
-| `calc-php` | `http://localhost:8092` | `dev-secret` |
+| Instance id | Base URL |
+|---|---|
+| `calc-php` | `http://localhost:8092` |
 
 The repo Compose stack starts this app and registers it automatically. Sign in at http://localhost:8080 with `admin` / `admin` and open **Calculators → PHP Calculator**.
 
