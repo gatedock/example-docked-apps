@@ -40,21 +40,20 @@ func (a *API) discovery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeMetadata(w, r, map[string]any{
-		"discoveryVersion": "0.6",
-		"name":             "API Calculator",
-		"version":          "0.1.0",
-		"defaultUIMode":    "api-only",
-		"packages":         map[string]string{"go": "1.22"},
-		"permissions": []map[string]string{
-			{"path": "/Routes/{app-id}/api/add", "label": "Add"},
-			{"path": "/Routes/{app-id}/mcp", "label": "MCP"},
+		"name":          "API Calculator",
+		"version":       "0.1.0",
+		"defaultUIMode": "api-only",
+		"packages":      map[string]string{"go": "1.22"},
+		"permissions": []string{
+			"/Routes/{app-id}/api/add",
+			"/Routes/{app-id}/mcp",
 		},
 		"openapi": openAPIDocument(),
 		"mcp_url": "/mcp",
 		"roles": []map[string]any{
 			{
-				"slug": "user",
-				"name": "Calculator API User",
+				"roleId": "user",
+				"name":   "Calculator API User",
 				"permissions": []string{
 					"/Routes/{app-id}/api/add",
 					"/Routes/{app-id}/mcp",

@@ -10,7 +10,7 @@ This is the example to copy when a Docked App must not trust unsigned identity h
 |---|---|
 | `public/index.php` | Front controller. Every request enters here, including `/.well-known/gatedock/metadata.json`. |
 | `src/App.php` | Routes to controllers and maps verification failures to `401 {"error":"unauthorized"}`. |
-| `src/Controller/` | Discovery metadata, home page, and `/api/whoami`. |
+| `src/Controller/` | Discovery metadata (`permissions` as path strings, `roles[].roleId`), home page, and `/api/whoami`. |
 | `src/GateDock/AssertionVerifier.php` | Self-contained verifier. Copy this class into a legacy PHP app. |
 | `tests/AssertionVerifierTest.php` | PHPUnit coverage for the claim contract. |
 

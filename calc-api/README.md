@@ -10,7 +10,7 @@ This is an intentionally open demo: discovery documents and API handlers do not 
 
 - `defaultUIMode`: `api-only` (no navigation)
 - Inline `openapi` object and `mcp_url`
-- Inline `permissions` and an app-provided **Calculator API User** role
+- Inline path-string `permissions` and an app-provided **Calculator API User** role (`roleId`: `user`)
 - `GET` and `POST /api/add`
 - MCP tool `add`, exposed by GateDock as `calc-api__add`
 - `X-GateDock-Audit-Note` on a successful add

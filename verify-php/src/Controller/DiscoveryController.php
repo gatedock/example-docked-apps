@@ -10,7 +10,6 @@ final class DiscoveryController
     public function metadata(): void
     {
         App::json([
-            'discoveryVersion' => '0.6',
             'name' => 'PHP Assertion Verifier',
             'version' => '0.1.0',
             'defaultUIMode' => 'server-rendered',
@@ -28,12 +27,12 @@ final class DiscoveryController
                 ],
             ],
             'permissions' => [
-                ['path' => '/Routes/{app-id}', 'label' => 'Verified Identity page'],
-                ['path' => '/Routes/{app-id}/api/whoami', 'label' => 'API: whoami'],
+                '/Routes/{app-id}',
+                '/Routes/{app-id}/api/whoami',
             ],
             'roles' => [
                 [
-                    'slug' => 'user',
+                    'roleId' => 'user',
                     'name' => 'Verifier User',
                     'permissions' => [
                         '/Routes/{app-id}',

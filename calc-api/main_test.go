@@ -81,8 +81,35 @@ func TestDiscoveryOpen(t *testing.T) {
 	if openapi["openapi"] != "3.0.3" {
 		t.Fatalf("openapi version: %v", openapi["openapi"])
 	}
-	if _, isString := doc["permissions"].(string); isString {
-		t.Fatalf("permissions must be inline JSON, got %v", doc["permissions"])
+	if _, hasVersion := doc["discoveryVersion"]; hasVersion {
+		t.Fatalf("metadata must not advertise discoveryVersion: %v", doc["discoveryVersion"])
+	}
+	perms, ok := doc["permissions"].([]any)
+	if !ok {
+		t.Fatalf("permissions must be an inline array of path strings, got %T %v", doc["permissions"], doc["permissions"])
+	}
+	if len(perms) == 0 {
+		t.Fatal("permissions must list path strings")
+	}
+	for i, perm := range perms {
+		path, isString := perm.(string)
+		if !isString || path == "" {
+			t.Fatalf("permissions[%d] must be a path string, got %T %v", i, perm, perm)
+		}
+	}
+	roles, ok := doc["roles"].([]any)
+	if !ok || len(roles) == 0 {
+		t.Fatalf("roles must be an inline array, got %T %v", doc["roles"], doc["roles"])
+	}
+	role, ok := roles[0].(map[string]any)
+	if !ok {
+		t.Fatalf("roles[0] must be an object, got %T", roles[0])
+	}
+	if _, hasSlug := role["slug"]; hasSlug {
+		t.Fatalf("roles[0] must use roleId, still has slug: %v", role["slug"])
+	}
+	if role["roleId"] != "user" {
+		t.Fatalf("roles[0].roleId: %v", role["roleId"])
 	}
 	if doc["mcp_url"] != "/mcp" {
 		t.Fatalf("mcp_url: %v", doc["mcp_url"])
