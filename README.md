@@ -6,8 +6,6 @@ GateDock is an open-source web app portal and API gateway. Project site: [https:
 
 These examples implement Docking Protocol **v0.6**: one self-contained metadata document. `navigation`, `permissions`, `roles`, and `openapi` are inline JSON. GateDock fetches that document from `<base URL>/.well-known/gatedock/metadata.json` by default, or from an admin-set same-origin **Metadata URL**.
 
-They need a GateDock build that understands v0.6 ([gatedock/gatedock#112](https://github.com/gatedock/gatedock/pull/112)). Until that change is on `main`, build GateDock from branch `cursor/simplify-docking-protocol-664f` (see below).
-
 ## Apps
 
 | Folder | App ID | Port | UI Mode | What it shows |
@@ -37,11 +35,10 @@ make up
 
 `make up` picks `docker compose` when it works, otherwise `nerdctl compose`. Override with `COMPOSE_CMD='nerdctl compose'`. Stop with `make down`.
 
-Until GateDock v0.6 is on the published `:edge` image, build GateDock from the protocol branch and point Compose at that image:
+Compose uses GateDock image `ghcr.io/gatedock/gatedock:edge` (the tag `main` publishes). To run against a local GateDock checkout instead:
 
 ```bash
-git clone --branch cursor/simplify-docking-protocol-664f https://github.com/gatedock/gatedock.git /tmp/gatedock
-GATEDOCK_SRC=/tmp/gatedock make up
+GATEDOCK_SRC=/path/to/gatedock make up
 ```
 
 Open [http://localhost:8080](http://localhost:8080) and sign in with **`admin` / `admin`**.
