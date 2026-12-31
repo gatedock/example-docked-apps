@@ -41,7 +41,18 @@ final class DiscoveryController
                     ],
                 ],
             ],
-            'health' => '/healthz',
         ]);
+    }
+
+    /**
+     * GateDock treats the metadata fetch as the health check. Return a reason
+     * string to answer 503. Discovery still requires a Gateway assertion first.
+     */
+    public function ready(): ?string
+    {
+        if (!extension_loaded('sodium')) {
+            return 'sodium extension is required to verify assertions';
+        }
+        return null;
     }
 }

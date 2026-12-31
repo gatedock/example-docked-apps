@@ -1,6 +1,6 @@
 # PHP Assertion Verifier
 
-Server-rendered Docked App that verifies the Gateway `X-GateDock-Assertion` Ed25519 JWT on every request except `/healthz`. Discovery documents require `caller_type=gateway`. Pages and the JSON API require a user assertion.
+Server-rendered Docked App that verifies the Gateway `X-GateDock-Assertion` Ed25519 JWT on every request. Discovery documents require `caller_type=gateway`. Pages and the JSON API require a user assertion. GateDock uses the metadata fetch as the health check; the discovery handler returns 503 if a required check fails.
 
 This is the example to copy when a Docked App must not trust unsigned identity headers. The calculator and sandbox apps in this repository are intentionally open demos and do not verify assertions.
 
@@ -10,7 +10,7 @@ This is the example to copy when a Docked App must not trust unsigned identity h
 |---|---|
 | `public/index.php` | Front controller. Every request enters here, including `/.well-known/gatedock/metadata.json`. |
 | `src/App.php` | Routes to controllers and maps verification failures to `401 {"error":"unauthorized"}`. |
-| `src/Controller/` | Health, discovery metadata, home page, and `/api/whoami`. |
+| `src/Controller/` | Discovery metadata, home page, and `/api/whoami`. |
 | `src/GateDock/AssertionVerifier.php` | Self-contained verifier. Copy this class into a legacy PHP app. |
 | `tests/AssertionVerifierTest.php` | PHPUnit coverage for the claim contract. |
 
@@ -63,8 +63,7 @@ Direct checks:
 
 | URL | What it is |
 |---|---|
-| http://localhost:8094/healthz | Health check (no assertion) |
-| http://localhost:8094/.well-known/gatedock/metadata.json | Docking Protocol document (Gateway discovery assertion) |
+| http://localhost:8094/.well-known/gatedock/metadata.json | Docking Protocol document and health check (Gateway discovery assertion; 2xx = healthy) |
 | http://localhost:8094/ | Verified identity page (user assertion) |
 | http://localhost:8094/api/whoami | Verified claims as JSON |
 

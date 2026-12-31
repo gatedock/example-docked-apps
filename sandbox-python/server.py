@@ -11,7 +11,7 @@ What it serves
 --------------
 Discovery (read by the GateDock Gateway, not by browsers):
   /.well-known/gatedock/metadata.json   the self-contained Docking Protocol document (edit the file, reload)
-  /healthz                             optional dedicated health check
+                                       GateDock uses this fetch as the health check: 2xx/304 = healthy
 
 Pages (seen by browsers through the Gateway at /apps/<instance-id>/...):
   /                                    Request Inspector: request headers + decoded assertion
@@ -391,12 +391,18 @@ class SandboxHandler(BaseHTTPRequestHandler):
         body = (json.dumps(obj, indent=2) + "\n").encode("utf-8")
         self.send_bytes(status, body, "application/json", extra, head)
 
-    def send_file(self, path: Path, head=False):
+    def send_metadata(self, head=False):
+        # GateDock treats this metadata fetch as the health check. Run the
+        # app's own lightweight checks while generating the response and
+        # return 503 when unhealthy. A static file served by a separate web
+        # server would stay "healthy" even if this process were wedged.
+        reason = metadata_unhealthy_reason()
+        if reason:
+            return self.send_json(503, {"error": reason}, head=head)
         try:
-            body = path.read_bytes()
+            body = METADATA_FILE.read_bytes()
         except OSError as exc:
-            self.send_json(500, {"error": f"cannot read {path.name}: {exc}"}, head=head)
-            return
+            return self.send_json(503, {"error": f"cannot read metadata: {exc}"}, head=head)
         self.send_bytes(200, body, "application/json", head=head)
 
     # -- routing -----------------------------------------------------------
@@ -421,9 +427,7 @@ class SandboxHandler(BaseHTTPRequestHandler):
         html_type = "text/html; charset=utf-8"
 
         if path == "/.well-known/gatedock/metadata.json":
-            return self.send_file(METADATA_FILE, head)
-        if path == "/healthz":
-            return self.send_bytes(200, b"ok\n", "text/plain; charset=utf-8", head=head)
+            return self.send_metadata(head)
 
         if path in ("/", "", "/inspect"):
             return self.send_bytes(200, render_inspector(self), html_type, head=head)
@@ -461,6 +465,25 @@ class SandboxHandler(BaseHTTPRequestHandler):
                                   extra={"X-GateDock-Audit-Note": "sandbox echoed a JSON body"}, head=head)
 
         return self.send_json(404, {"error": "not found", "path": path}, head=head)
+
+
+def metadata_unhealthy_reason():
+    """Return a short reason when the sandbox should be marked down, else None.
+
+    This demo has no database. The checks below stand in for the probes a
+    real app would run (DB ping, upstream HTTP, disk) before serving metadata.
+    """
+    if not METADATA_FILE.is_file():
+        return f"missing {METADATA_FILE.name}"
+    try:
+        doc = json.loads(METADATA_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return f"metadata is unreadable: {exc}"
+    if not isinstance(doc, dict) or not str(doc.get("name") or "").strip():
+        return "metadata is missing name"
+    if not ACCOUNTS:
+        return "sample accounts are unavailable"
+    return None
 
 
 def main():

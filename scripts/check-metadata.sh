@@ -57,11 +57,24 @@ pids+=($!)
 ) >"$tmpdir/verify-php.log" 2>&1 &
 pids+=($!)
 
-wait_http http://127.0.0.1:18091/healthz
-wait_http http://127.0.0.1:18092/healthz
-wait_http http://127.0.0.1:18093/healthz
-wait_http http://127.0.0.1:19090/healthz
-wait_http http://127.0.0.1:18094/healthz
+wait_http http://127.0.0.1:18091/.well-known/gatedock/metadata.json
+wait_http http://127.0.0.1:18092/gatedock-metadata.php
+wait_http http://127.0.0.1:18093/.well-known/gatedock/metadata.json
+wait_http http://127.0.0.1:19090/.well-known/gatedock/metadata.json
+# verify-php metadata requires a Gateway assertion; 401 still means the process is up.
+wait_verify() {
+  local i code
+  for i in $(seq 1 50); do
+    code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18094/.well-known/gatedock/metadata.json || true)
+    if [ "$code" = "401" ] || [ "$code" = "200" ]; then
+      return 0
+    fi
+    sleep 0.2
+  done
+  echo "timed out waiting for verify-php metadata" >&2
+  return 1
+}
+wait_verify
 
 python3 - "$tmpdir" <<'PY'
 import json, sys, urllib.error, urllib.request
@@ -113,6 +126,8 @@ for app_id, url, expect_ok in FETCHES:
     for key in FORBIDDEN_TOP:
         if key in doc:
             fail(f"{app_id} still has removed field {key}")
+    if "health" in doc:
+        fail(f"{app_id} still has removed field health")
     for key in INLINE_KEYS:
         if key not in doc:
             continue
@@ -134,6 +149,24 @@ for app_id, url, expect_ok in FETCHES:
         if doc.get("defaultUIMode") != "mounted":
             fail("calc-react defaultUIMode must be mounted")
     print(f"ok  {app_id}: {url}")
+
+# calc-api is the ETag reference: If-None-Match that matches returns 304.
+req = urllib.request.Request("http://127.0.0.1:18093/.well-known/gatedock/metadata.json")
+with urllib.request.urlopen(req, timeout=5) as resp:
+    etag = resp.headers.get("ETag")
+    if not etag:
+        fail("calc-api metadata missing ETag")
+cond = urllib.request.Request(
+    "http://127.0.0.1:18093/.well-known/gatedock/metadata.json",
+    headers={"If-None-Match": etag},
+)
+try:
+    with urllib.request.urlopen(cond, timeout=5) as resp:
+        fail(f"calc-api If-None-Match -> HTTP {resp.status}, expected 304")
+except urllib.error.HTTPError as exc:
+    if exc.code != 304:
+        fail(f"calc-api If-None-Match -> HTTP {exc.code}, expected 304")
+print("ok  calc-api metadata ETag returns 304")
 
 # calc-php must not serve the default well-known path; docking needs the Metadata URL.
 status, _ = fetch("http://127.0.0.1:18092/.well-known/gatedock/metadata.json")

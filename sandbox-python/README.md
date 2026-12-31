@@ -11,7 +11,7 @@ It is one Python 3 file using only the standard library. Nothing to install, no 
 | File | Purpose |
 |---|---|
 | `server.py` | The HTTP server. Commented throughout. |
-| `.well-known/gatedock/metadata.json` | The self-contained Docking Protocol document. Edit it, then refresh discovery in GateDock. It is re-read on every request. OpenAPI is inline in this file. |
+| `.well-known/gatedock/metadata.json` | The self-contained Docking Protocol document. Edit it, then refresh discovery in GateDock. The server re-reads it on every request, runs lightweight checks, and returns 503 if those checks fail. That fetch is GateDock's health check. OpenAPI is inline in this file. |
 | `README.md` | This file. |
 
 ## Run it
@@ -42,7 +42,7 @@ Try it directly first:
 
 | URL | What it is |
 |---|---|
-| http://localhost:9090/.well-known/gatedock/metadata.json | The metadata GateDock reads |
+| http://localhost:9090/.well-known/gatedock/metadata.json | The metadata GateDock reads; 2xx means healthy |
 | http://localhost:9090/ | Request Inspector (says it was not reached through the Gateway) |
 | http://localhost:9090/windows | Windows demo |
 | http://localhost:9090/api/whoami | Identity as JSON |
@@ -55,8 +55,7 @@ server also accepts the prefixed form when you browse it directly (`http://local
 
 | Path on this server | Through the Gateway | Purpose |
 |---|---|---|
-| `/.well-known/gatedock/metadata.json` | not proxied; GateDock fetches it directly | Docking Protocol document |
-| `/healthz` | not proxied | Dedicated health check named by `health` |
+| `/.well-known/gatedock/metadata.json` | not proxied; GateDock fetches it directly | Docking Protocol document and health check |
 | `/` | `/apps/sandbox/` | Request Inspector |
 | `/windows` | `/apps/sandbox/windows` | Windows demo |
 | `/windows/detail` | `/apps/sandbox/windows/detail` | Page opened inside a Console window |
@@ -128,7 +127,8 @@ Unknown fields are ignored. JSON has no comments, so the notes live here.
 | `permissions` | concrete leaves, including each sample account | Assignable permission leaves. Concrete leaves only, never wildcards. Omitted means GateDock synthesizes `/Routes/{app-id}/*`. |
 | `roles` | two roles | App-provided roles, synced as immutable roles named `<app-id>:<slug>`. |
 | `openapi` | inline OpenAPI 3 object | Used by API Docs. |
-| `health` | `"/healthz"` | Optional dedicated health path. Omitted means a `200` on `metadata.json` counts as healthy. |
+
+The metadata fetch is the health check: a 2xx or 304 means healthy. There is no `health` field. Keep this endpoint dynamic so GateDock can tell when the app is down.
 
 `navigation`, `permissions`, `roles`, and `openapi` must be inline JSON. Path strings that name further documents are rejected.
 
@@ -191,7 +191,7 @@ The base URL is fetched by the GateDock Gateway, so it must be reachable from wh
 try `http://host.docker.internal:9090`. Check from inside the container with:
 
 ```bash
-nerdctl compose exec gatedock wget -qO- http://host.lima.internal:9090/healthz
+nerdctl compose exec gatedock wget -qO- http://host.lima.internal:9090/.well-known/gatedock/metadata.json
 ```
 
 With GateDock `make dev`, open the Console at http://localhost:5173. With this repo's Compose stack, open http://localhost:8080.
@@ -243,7 +243,7 @@ The dev admin has `/*`, so it can open everything below.
   The sandbox terminal shows `assertion=present`.
 - **Windows Demo:** open the detail Page in each size, as a floating window and as a modal. Try
   **Save and close** versus **Cancel** and watch the `changed` value in the log. Type in Note, then close, to see the unsaved-changes prompt.
-- **Admin → Docked Apps:** the `sandbox` row shows name, version `0.1.0`, UI Mode `server-rendered`, healthy, fresh.
+- **Admin → Docked Apps:** the `sandbox` row shows name, version `0.1.0`, UI Mode `server-rendered`, and healthy after a successful metadata fetch.
 - **Admin → Users & Permissions → Explore Permissions:** search for `sandbox`. You should see
   the `/Routes/sandbox/...` leaves (`inspect`, `windows`, `windows/detail`, `api/whoami`, `api/accounts`, `api/echo`), `/Sandbox/Windows`, the generated wildcards
   `/Routes/sandbox/*` and `/Sandbox/Accounts/*`, and the account leaves `/Sandbox/Accounts/800101`, `800102`, `800103`.

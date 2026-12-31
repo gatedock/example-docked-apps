@@ -29,10 +29,6 @@ func main() {
 	app := &server{static: abs}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/gatedock/metadata.json", app.discovery)
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok"))
-	})
 	mux.HandleFunc("/api/add", app.add)
 	mux.Handle("/", http.FileServer(http.Dir(abs)))
 
@@ -45,6 +41,12 @@ type server struct {
 }
 
 func (s *server) discovery(w http.ResponseWriter, r *http.Request) {
+	// Metadata fetch is the health check. Re-check the built UI bundle here
+	// and return 503 if it is missing so GateDock marks the app down.
+	if err := s.ready(); err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
 	// Default: same-origin Gateway path. For Vite HMR, set GATEDOCK_SCRIPT_MODULE
 	// to an absolute URL (e.g. http://localhost:5174/src/gatedock-entry.tsx) so the
 	// Console loads the module from the calc-react Vite server directly.
@@ -85,8 +87,15 @@ func (s *server) discovery(w http.ResponseWriter, r *http.Request) {
 				},
 			},
 		},
-		"health": "/healthz",
 	})
+}
+
+func (s *server) ready() error {
+	bundle := filepath.Join(s.static, "ui", "calc-react.js")
+	if st, err := os.Stat(bundle); err != nil || st.IsDir() {
+		return fmt.Errorf("UI bundle %s is not available", bundle)
+	}
+	return nil
 }
 
 func (s *server) add(w http.ResponseWriter, r *http.Request) {
