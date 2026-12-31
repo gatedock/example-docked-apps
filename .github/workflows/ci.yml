@@ -58,15 +58,24 @@ jobs:
           composer install --no-interaction --prefer-dist
           php -l public/index.php
           php -l src/GateDock/AssertionVerifier.php
+          php -l src/App.php
+          php -l src/Controller/DiscoveryController.php
           vendor/bin/phpunit
 
       - name: Compile sandbox-python
         run: python3 -m py_compile sandbox-python/server.py
 
+      - name: Validate Docking Protocol metadata
+        run: |
+          chmod +x scripts/check-metadata.sh scripts/run-app.sh
+          ./scripts/check-metadata.sh
+
   docking:
     name: Validate Docking Protocol via GateDock
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+    env:
+      GATEDOCK_IMAGE: ghcr.io/gatedock/gatedock:edge
     steps:
       - uses: actions/checkout@v4
 
@@ -74,20 +83,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      # GateDock discovery is the real metadata parser. Importing
-      # github.com/gatedock/gatedock/internal/discovery is not possible, and
-      # the Gateway has no standalone validate command. CI starts the
-      # published image, registers each app, and asserts healthy + nav Pages.
-      - name: Obtain GateDock image
+      # Build GateDock from main. The published :edge tag is produced from main,
+      # but this job clones main so it does not depend on the GHCR publish lag.
+      - name: Build GateDock from gatedock main
         run: |
           set -euo pipefail
-          if docker pull ghcr.io/gatedock/gatedock:edge; then
-            echo "pulled ghcr.io/gatedock/gatedock:edge"
-          else
-            echo "published image is not pullable; building GateDock from gatedock/gatedock main"
-            git clone --depth 1 https://github.com/gatedock/gatedock.git /tmp/gatedock
-            docker build -t ghcr.io/gatedock/gatedock:edge /tmp/gatedock
-          fi
+          git clone --depth 1 --branch main https://github.com/gatedock/gatedock.git /tmp/gatedock
+          docker build -t "${GATEDOCK_IMAGE}" /tmp/gatedock
 
       - name: Start Compose stack
         run: docker compose up --build -d
@@ -105,7 +107,7 @@ jobs:
           fi
 
       - name: Assert healthy apps and admin nav Pages
-        run: python3 tools/validate/check_docked.py http://127.0.0.1:8080
+        run: python3 scripts/check-docked.py http://127.0.0.1:8080
 
       - name: Dump logs on failure
         if: failure()

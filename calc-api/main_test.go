@@ -74,8 +74,15 @@ func TestDiscoveryOpen(t *testing.T) {
 	if doc["defaultUIMode"] != "api-only" {
 		t.Fatalf("defaultUIMode: %v", doc["defaultUIMode"])
 	}
-	if doc["openapi"] != "/openapi.json" {
-		t.Fatalf("openapi: %v", doc["openapi"])
+	openapi, ok := doc["openapi"].(map[string]any)
+	if !ok {
+		t.Fatalf("openapi must be inline JSON, got %T %v", doc["openapi"], doc["openapi"])
+	}
+	if openapi["openapi"] != "3.0.3" {
+		t.Fatalf("openapi version: %v", openapi["openapi"])
+	}
+	if _, isString := doc["permissions"].(string); isString {
+		t.Fatalf("permissions must be inline JSON, got %v", doc["permissions"])
 	}
 	if doc["mcp_url"] != "/mcp" {
 		t.Fatalf("mcp_url: %v", doc["mcp_url"])
@@ -123,17 +130,8 @@ func TestMCPAddTool(t *testing.T) {
 	}
 }
 
-func TestOpenAPI(t *testing.T) {
-	app := &API{}
-	rr := httptest.NewRecorder()
-	app.openapi(rr, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
-	if rr.Code != 200 {
-		t.Fatalf("status %d", rr.Code)
-	}
-	var doc map[string]any
-	if err := json.Unmarshal(rr.Body.Bytes(), &doc); err != nil {
-		t.Fatal(err)
-	}
+func TestOpenAPIInline(t *testing.T) {
+	doc := openAPIDocument()
 	if doc["openapi"] != "3.0.3" {
 		t.Fatalf("openapi: %v", doc["openapi"])
 	}

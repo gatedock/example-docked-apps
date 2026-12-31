@@ -10,7 +10,7 @@ final class DiscoveryController
     public function metadata(): void
     {
         App::json([
-            'discoveryVersion' => '0.5',
+            'discoveryVersion' => '0.6',
             'name' => 'PHP Assertion Verifier',
             'version' => '0.1.0',
             'defaultUIMode' => 'server-rendered',
@@ -27,7 +27,10 @@ final class DiscoveryController
                     'icon' => 'shield-check',
                 ],
             ],
-            'permissions' => '/.well-known/gatedock/permissions.json',
+            'permissions' => [
+                ['path' => '/Routes/{app-id}', 'label' => 'Verified Identity page'],
+                ['path' => '/Routes/{app-id}/api/whoami', 'label' => 'API: whoami'],
+            ],
             'roles' => [
                 [
                     'slug' => 'user',
@@ -39,14 +42,6 @@ final class DiscoveryController
                 ],
             ],
             'health' => '/healthz',
-        ]);
-    }
-
-    public function permissions(): void
-    {
-        App::json([
-            ['path' => '/Routes/{app-id}', 'label' => 'Verified Identity page'],
-            ['path' => '/Routes/{app-id}/api/whoami', 'label' => 'API: whoami'],
         ]);
     }
 }

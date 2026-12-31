@@ -18,8 +18,6 @@ func main() {
 	app := &API{}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/gatedock/metadata.json", app.discovery)
-	mux.HandleFunc("/.well-known/gatedock/permissions.json", app.permissions)
-	mux.HandleFunc("/openapi.json", app.openapi)
 	mux.HandleFunc("/mcp", app.mcp)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -36,14 +34,18 @@ type API struct{}
 
 func (a *API) discovery(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{
-		"discoveryVersion": "0.5",
+		"discoveryVersion": "0.6",
 		"name":             "API Calculator",
 		"version":          "0.1.0",
 		"defaultUIMode":    "api-only",
 		"packages":         map[string]string{"go": "1.22"},
-		"permissions":      "/.well-known/gatedock/permissions.json",
-		"openapi":          "/openapi.json",
-		"mcp_url":          "/mcp",
+		"permissions": []map[string]string{
+			{"path": "/Routes/{app-id}/api/add", "label": "Add"},
+			{"path": "/Routes/{app-id}/mcp", "label": "MCP"},
+			{"path": "/Routes/{app-id}/healthz", "label": "Health"},
+		},
+		"openapi": openAPIDocument(),
+		"mcp_url": "/mcp",
 		"roles": []map[string]any{
 			{
 				"slug": "user",
@@ -52,7 +54,6 @@ func (a *API) discovery(w http.ResponseWriter, r *http.Request) {
 					"/Routes/{app-id}/api/add",
 					"/Routes/{app-id}/mcp",
 					"/Routes/{app-id}/healthz",
-					"/Routes/{app-id}/openapi.json",
 				},
 			},
 		},
@@ -60,14 +61,8 @@ func (a *API) discovery(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *API) permissions(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, []map[string]string{
-		{"path": "/Routes/{app-id}/api/add", "label": "Add"},
-	})
-}
-
-func (a *API) openapi(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, map[string]any{
+func openAPIDocument() map[string]any {
+	return map[string]any{
 		"openapi": "3.0.3",
 		"info": map[string]any{
 			"title":   "API Calculator",
@@ -140,7 +135,7 @@ func (a *API) openapi(w http.ResponseWriter, r *http.Request) {
 				},
 			},
 		},
-	})
+	}
 }
 
 // mcp is a minimal Streamable HTTP MCP endpoint exposing the add tool.

@@ -42,11 +42,6 @@ final class App
             $discovery->metadata();
             return;
         }
-        if ($path === '/.well-known/gatedock/permissions.json') {
-            $this->requireAssertion(AssertionVerifier::MODE_DISCOVERY);
-            $discovery->permissions();
-            return;
-        }
 
         $claims = $this->requireAssertion(AssertionVerifier::MODE_USER);
         if ($path === '/' && ($method === 'GET' || $method === 'HEAD')) {

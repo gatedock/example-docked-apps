@@ -11,11 +11,18 @@ It is one Python 3 file using only the standard library. Nothing to install, no 
 | File | Purpose |
 |---|---|
 | `server.py` | The HTTP server. Commented throughout. |
-| `.well-known/gatedock/metadata.json` | The Docking Protocol document. Edit it, then refresh discovery in GateDock. It is re-read on every request. |
-| `.well-known/gatedock/openapi.json` | Optional OpenAPI 3 description of the JSON API, loaded because `metadata.json` names it. |
+| `.well-known/gatedock/metadata.json` | The self-contained Docking Protocol document. Edit it, then refresh discovery in GateDock. It is re-read on every request. OpenAPI is inline in this file. |
 | `README.md` | This file. |
 
 ## Run it
+
+From the repository root:
+
+```bash
+make app APP=sandbox
+```
+
+Or:
 
 ```bash
 cd sandbox-python
@@ -38,7 +45,6 @@ Try it directly first:
 | http://localhost:9090/.well-known/gatedock/metadata.json | The metadata GateDock reads |
 | http://localhost:9090/ | Request Inspector (says it was not reached through the Gateway) |
 | http://localhost:9090/windows | Windows demo |
-| http://localhost:9090/api/permissions/accounts | Dynamic permission children |
 | http://localhost:9090/api/whoami | Identity as JSON |
 
 ## What the server serves
@@ -50,8 +56,6 @@ server also accepts the prefixed form when you browse it directly (`http://local
 | Path on this server | Through the Gateway | Purpose |
 |---|---|---|
 | `/.well-known/gatedock/metadata.json` | not proxied; GateDock fetches it directly | Docking Protocol document |
-| `/.well-known/gatedock/openapi.json` | not proxied | OpenAPI 3 document |
-| `/api/permissions/accounts` | not proxied | `childrenEndpoint`: generated account permission leaves |
 | `/healthz` | not proxied | Dedicated health check named by `health` |
 | `/` | `/apps/sandbox/` | Request Inspector |
 | `/windows` | `/apps/sandbox/windows` | Windows demo |
@@ -90,7 +94,7 @@ them in canonical form, for example `X-Gatedock-User`.
 Both window pages add the opt-in helper. The Gateway does not inject it:
 
 ```html
-<script src="/_gatedock/gatedock.js"><\/script>
+<script src="/_gatedock/gatedock.js"></script>
 ```
 
 The demo calls, as described in GateDock's `docs/windows.md`:
@@ -109,26 +113,24 @@ page is docked, so links keep working whatever instance id you register.
 
 ## `metadata.json` field by field
 
-From the v0.5 Docking Protocol (GateDock `docs/specs/02-app-discovery.md`). Only `name` is required.
+From the v0.6 Docking Protocol (GateDock `docs/specs/02-app-discovery.md`). Only `name` is required.
 Unknown fields are ignored. JSON has no comments, so the notes live here.
 
 | Field | In this sandbox | Meaning |
 |---|---|---|
-| `discoveryVersion` | `"0.5"` | Spec version the app implements. Optional. |
-| `id` | `"sandbox"` | Suggested slug only. GateDock assigns the instance id at registration. |
+| `discoveryVersion` | `"0.6"` | Spec version the app implements. Optional. |
+| `id` | `"sandbox"` | Suggested slug only. GateDock assigns the App ID at registration. |
 | `name` | `"GateDock Sandbox"` | Display name in the Web Console. Required. |
 | `version` | `"0.1.0"` | App version, shown in App Inventory. |
 | `defaultUIMode` | `"server-rendered"` | `mounted`, `server-rendered`, or `api-only`. Defaults to `server-rendered`. A Page may override it with its own `uiMode`. |
 | `packages` | `{ "python": "3" }` | Runtime and library inventory for App Inventory. An object map or an array of `{name, version}`. |
-| `navigation` | two Pages | Sidebar Pages. Inline, or a path string to fetch. Omitted means no sidebar entries. |
-| `permissions` | eight leaves, one dynamic | Assignable permission leaves. Concrete leaves only, never wildcards. Omitted means GateDock synthesizes `/Routes/{app-id}/*`. |
-| `roles` | two roles | App-provided roles, synced as immutable roles named `<instance-id>:<slug>`. |
-| `openapi` | `"openapi.json"` | OpenAPI 3 object or path string, used by API Docs. |
+| `navigation` | two Pages | Sidebar Pages. Inline JSON. Omitted means no sidebar entries. |
+| `permissions` | concrete leaves, including each sample account | Assignable permission leaves. Concrete leaves only, never wildcards. Omitted means GateDock synthesizes `/Routes/{app-id}/*`. |
+| `roles` | two roles | App-provided roles, synced as immutable roles named `<app-id>:<slug>`. |
+| `openapi` | inline OpenAPI 3 object | Used by API Docs. |
 | `health` | `"/healthz"` | Optional dedicated health path. Omitted means a `200` on `metadata.json` counts as healthy. |
 
-`navigation`, `permissions`, `roles`, and `openapi` are hybrid keys: inline JSON, or a path string.
-A relative path string resolves against the folder holding `metadata.json`; a leading `/` resolves
-against the registered base URL.
+`navigation`, `permissions`, `roles`, and `openapi` must be inline JSON. Path strings that name further documents are rejected.
 
 ### Navigation Pages
 
@@ -136,24 +138,22 @@ against the registered base URL.
 |---|---|
 | `category` | Sidebar heading. Pages from different Docked Apps with the same category are merged. Required. |
 | `label` | Sidebar text. Required. |
-| `path` | Page path relative to the Docked App. The sidebar links to `/apps/<id>` plus this path. Required. |
+| `path` | Page path relative to the Docked App. The sidebar links to `/apps/<id>` plus this path. Required for Pages. |
 | `requiredPermission` | Optional **extra** permission needed to see the Page, on top of the automatic `/Routes/<id>/<page path>` grant. May be any permission path, such as `/Sandbox/Windows`. It only affects the sidebar; the Gateway path check guards the URL itself. |
 | `order` | Sort order within the category, lower first. |
 | `icon` | Lucide icon name, for example `search` or `app-window`. |
 
 ### Permissions
 
-- `{app-id}` is expanded by GateDock to the instance id, so `/Routes/{app-id}/inspect` becomes `/Routes/sandbox/inspect`.
+- `{app-id}` is expanded by GateDock to the App ID, so `/Routes/{app-id}/inspect` becomes `/Routes/sandbox/inspect`.
 - `/Routes/...` leaves mirror real URL paths (lowercase, same as the URL), because the Gateway authorizes by path.
-- `/Sandbox/Accounts` is an org-wide domain branch with a `childrenEndpoint`. GateDock fetches
-  `/api/permissions/accounts` and gets generated leaves such as `/Sandbox/Accounts/800101`.
+- `/Sandbox/Accounts/800101`, `800102`, and `800103` are org-wide domain leaves listed inline.
   The IAM Admin UI then offers wildcards such as `/Sandbox/Accounts/*`.
 - Role `permissions` must be concrete leaves, no wildcards.
 
 ### Authorization by path (no `routes`)
 
-Following GateDock issue [#88](https://github.com/gatedock/gatedock/issues/88), metadata has no `routes`.
-The Gateway authorizes every request by its path: `/apps/sandbox/<rest>` needs a grant matching
+Metadata has no `routes`. The Gateway authorizes every request by its path: `/apps/sandbox/<rest>` needs a grant matching
 `/Routes/sandbox/<rest>`, then it forwards `/<rest>` here. Wildcard grants cover subtrees.
 
 | URL | Grant that allows it |
@@ -167,17 +167,14 @@ The Gateway authorizes every request by its path: `/apps/sandbox/<rest>` needs a
 A sidebar Page shows only if you hold its path grant. **Windows Demo** also sets
 `requiredPermission: /Sandbox/Windows`, so it needs both.
 
-Until #88 is merged into your local GateDock, an app with no `routes` gets an unchecked catch-all:
-any signed-in user can reach every path, and only `requiredPermission` affects the sidebar.
-
-Things to try: change a label and refresh; drop `requiredPermission` from Windows Demo; point `navigation` at a separate `nav.json`;
+Things to try: change a label and refresh; drop `requiredPermission` from Windows Demo;
 break the JSON or set an unknown `defaultUIMode` and watch the refresh fail while GateDock keeps the last good metadata.
 
 ## Dock it in a local GateDock
 
-Start the sandbox first (`python3 server.py` from `sandbox-python/`).
+Start the sandbox first (`make app APP=sandbox` from the repository root).
 
-The Compose stack in this repository starts the sandbox and registers it as `sandbox` automatically. The steps below are for docking a host process into a separate GateDock.
+The Compose stack in this repository (`make up`) starts the sandbox and registers it as `sandbox` automatically. The steps below are for docking a host process into a separate GateDock.
 
 ### Which base URL to use
 
@@ -185,9 +182,10 @@ The base URL is fetched by the GateDock Gateway, so it must be reachable from wh
 
 | How GateDock runs | Sandbox base URL |
 |---|---|
-| GateDock `./scripts/dev.sh --app sandbox=http://localhost:9090` (or `make dev`, `./scripts/dev-up.sh`): Gateway on the host | `http://localhost:9090` |
-| This repo's `docker compose` / `nerdctl compose`: Gateway in a container | `http://sandbox-python:9090` (already registered) |
-| GateDock compose on Rancher Desktop, sandbox on the host | `http://host.lima.internal:9090` |
+| GateDock `make dev` / `./scripts/dev.sh --app sandbox=http://localhost:9090`: Gateway on the host | `http://localhost:9090` |
+| This repo's `make up`: Gateway in a container | `http://sandbox-python:9090` (already registered) |
+| GateDock in a container, sandbox on the host, Rancher Desktop / nerdctl | `http://host.lima.internal:9090` |
+| GateDock in a container, sandbox on the host, Docker | `http://host.docker.internal:9090` |
 
 `host.lima.internal` is the name Rancher Desktop's Linux VM uses for the Mac. If it does not resolve,
 try `http://host.docker.internal:9090`. Check from inside the container with:
@@ -196,26 +194,26 @@ try `http://host.docker.internal:9090`. Check from inside the container with:
 nerdctl compose exec gatedock wget -qO- http://host.lima.internal:9090/healthz
 ```
 
-With GateDock `./scripts/dev.sh`, open the Console at http://localhost:5173. With compose, open http://localhost:8080.
+With GateDock `make dev`, open the Console at http://localhost:5173. With this repo's Compose stack, open http://localhost:8080.
 Sign in with the dev login `admin` / `admin`. Use `localhost`, not `127.0.0.1`, so the session cookie stays on one host.
 
 From a clone of [gatedock/gatedock](https://github.com/gatedock/gatedock), after the sandbox is listening:
 
 ```bash
-./scripts/dev.sh --app sandbox=http://localhost:9090
+make dev ARGS='--app sandbox=http://localhost:9090'
 ```
 
 ### In the Web Console
 
 1. In the sidebar, under **Admin**, open **Docked Apps** (App Inventory).
 2. Click **Add Docked App**.
-3. Set **Instance id** to `sandbox` and **Base URL** to the URL from the table above. Leave **Optional nav_prefix** blank.
+3. Set **App ID** to `sandbox` and **Base URL** to the URL from the table above. Leave **Metadata URL** empty.
 4. Click **Add**. GateDock fetches `/.well-known/gatedock/metadata.json` from that base URL.
 5. Reload the Console page. The sidebar is rebuilt on a full page load.
 
 The sandbox is an intentionally open demo: it does not verify `X-GateDock-Assertion`. For a PHP Docked App that verifies Gateway assertions, see [`../verify-php/`](../verify-php/).
 
-After you edit `metadata.json`, click **Refresh** on the `sandbox` row (or **Refresh Discovery**), then reload the Console.
+After you edit `metadata.json`, click **Refresh** on the `sandbox` row, then reload the Console.
 
 ### With the API
 
@@ -234,8 +232,7 @@ curl -s -b /tmp/gd-cookies -H 'Content-Type: application/json' \
 curl -s -b /tmp/gd-cookies -X POST http://localhost:8080/apps/inventory/api/apps/sandbox/refresh
 ```
 
-Use `http://host.lima.internal:9090` as `base_url` when GateDock runs in compose. Optional fields on
-that POST are `discovery_path`, `nav_prefix`, and `category_override`.
+Use `http://host.lima.internal:9090` as `base_url` when GateDock runs in a nerdctl container and the sandbox runs on the host. Optional fields on that POST are `metadata_url`, `nav_prefix`, and `category_override`.
 
 ## What to look at after docking
 
@@ -249,7 +246,7 @@ The dev admin has `/*`, so it can open everything below.
 - **Admin → Docked Apps:** the `sandbox` row shows name, version `0.1.0`, UI Mode `server-rendered`, healthy, fresh.
 - **Admin → Users & Permissions → Explore Permissions:** search for `sandbox`. You should see
   the `/Routes/sandbox/...` leaves (`inspect`, `windows`, `windows/detail`, `api/whoami`, `api/accounts`, `api/echo`), `/Sandbox/Windows`, the generated wildcards
-  `/Routes/sandbox/*` and `/Sandbox/Accounts/*`, and the dynamic leaves `/Sandbox/Accounts/800101`, `800102`, `800103`.
+  `/Routes/sandbox/*` and `/Sandbox/Accounts/*`, and the account leaves `/Sandbox/Accounts/800101`, `800102`, `800103`.
 - **Users & Permissions → Roles:** `Sandbox Viewer` and `Sandbox API User`, managed by `sandbox`.
 - **Users & Permissions → Grants:** pick a principal and the `sandbox` app to see its catalog.
 - **Admin → API Docs:** **GateDock Sandbox API** with `GET /api/whoami`, `GET /api/accounts`, and `POST /api/echo`, each with **Try it**.
@@ -268,7 +265,7 @@ curl -sS -X POST -H "Authorization: Bearer <your token>" -H 'Content-Type: appli
 `whoami` shows `X-GateDock-Caller-Type: pat`. Without a session or token, the Gateway returns 401.
 Do not paste the token into chat or commit it.
 
-To see permission checks (needs #88), grant a test user `/Routes/sandbox/windows` and
+To see permission checks, grant a test user `/Routes/sandbox/windows` and
 `/Routes/sandbox/windows/detail` only, and sign in as that user: neither Page shows in the sidebar,
 because Windows Demo also needs `/Sandbox/Windows`, but `/apps/sandbox/windows` opens directly.
 Add `/Sandbox/Windows` and Windows Demo appears. `/apps/sandbox/inspect` and `/apps/sandbox/api/whoami` return 403.
@@ -278,4 +275,3 @@ Add `/Sandbox/Windows` and Windows Demo appears. `/apps/sandbox/inspect` and `/a
 In **Admin → Docked Apps**, click **Remove** on the `sandbox` row and confirm. Stop the server with Ctrl+C.
 `__pycache__` appears next to `server.py` only if the file was byte-compiled; it is safe to delete.
 `PYTHONDONTWRITEBYTECODE=1 python3 server.py` avoids creating it.
-

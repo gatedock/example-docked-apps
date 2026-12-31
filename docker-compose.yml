@@ -1,6 +1,6 @@
 services:
   gatedock:
-    image: ghcr.io/gatedock/gatedock:edge
+    image: ${GATEDOCK_IMAGE:-ghcr.io/gatedock/gatedock:edge}
     ports:
       - "8080:8080"
     volumes:
@@ -52,7 +52,9 @@ services:
     expose:
       - "8094"
 
-  # Sidecar that registers example Docked Apps once GateDock is healthy
+  # Sidecar that registers example Docked Apps once GateDock is healthy.
+  # nerdctl compose ignores depends_on: condition: service_healthy, so this
+  # waits on /healthz itself.
   bootstrap:
     image: curlimages/curl:8.10.1
     depends_on:
@@ -63,7 +65,6 @@ services:
     command:
       - |
         set -e
-        # nerdctl compose ignores depends_on condition: service_healthy — wait explicitly
         echo "Waiting for GateDock health…"
         until curl -sf http://gatedock:8080/healthz >/dev/null; do sleep 1; done
         echo "Waiting for example Docked Apps…"
@@ -76,26 +77,23 @@ services:
         curl -sf -c /tmp/cj -H 'Content-Type: application/json' \
           -d '{"username":"admin","password":"admin"}' \
           http://gatedock:8080/api/auth/login >/dev/null
-        curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
-          -d '{"id":"calc-react","base_url":"http://calc-react:8091"}' \
-          http://gatedock:8080/apps/inventory/api/apps || true
-        curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
-          -d '{"id":"calc-php","base_url":"http://calc-php:8092"}' \
-          http://gatedock:8080/apps/inventory/api/apps || true
-        curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
-          -d '{"id":"calc-api","base_url":"http://calc-api:8093"}' \
-          http://gatedock:8080/apps/inventory/api/apps || true
-        curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
-          -d '{"id":"sandbox","base_url":"http://sandbox-python:9090"}' \
-          http://gatedock:8080/apps/inventory/api/apps || true
-        curl -sf -b /tmp/cj -H 'Content-Type: application/json' \
-          -d '{"id":"verify-php","base_url":"http://verify-php:8094"}' \
-          http://gatedock:8080/apps/inventory/api/apps || true
-        curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/calc-react/refresh || true
-        curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/calc-php/refresh || true
-        curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/calc-api/refresh || true
-        curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/sandbox/refresh || true
-        curl -sf -b /tmp/cj -X POST http://gatedock:8080/apps/inventory/api/apps/verify-php/refresh || true
+        register() {
+          id="$$1"
+          payload="$$2"
+          code=$$(curl -s -o /tmp/reg.out -w '%{http_code}' -b /tmp/cj -H 'Content-Type: application/json' \
+            -d "$$payload" http://gatedock:8080/apps/inventory/api/apps)
+          if [ "$$code" != "200" ]; then
+            echo "register $$id failed HTTP $$code: $$(cat /tmp/reg.out)"
+            curl -sf -b /tmp/cj -H 'Content-Type: application/json' -X PATCH \
+              -d "$$payload" "http://gatedock:8080/apps/inventory/api/apps/$$id" >/dev/null
+          fi
+          curl -sf -b /tmp/cj -X POST "http://gatedock:8080/apps/inventory/api/apps/$$id/refresh" >/dev/null
+        }
+        register calc-react '{"id":"calc-react","base_url":"http://calc-react:8091"}'
+        register calc-php '{"id":"calc-php","base_url":"http://calc-php:8092","metadata_url":"http://calc-php:8092/gatedock-metadata.php"}'
+        register calc-api '{"id":"calc-api","base_url":"http://calc-api:8093"}'
+        register sandbox '{"id":"sandbox","base_url":"http://sandbox-python:9090"}'
+        register verify-php '{"id":"verify-php","base_url":"http://verify-php:8094"}'
         echo "Done. Open http://localhost:8080  (admin / admin)"
 
 volumes:

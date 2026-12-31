@@ -2,6 +2,8 @@
 node_modules/
 dist/
 bin/
+calc-api/calc-api
+calc-react/calc-react
 vendor/
 .phpunit.result.cache
 __pycache__/

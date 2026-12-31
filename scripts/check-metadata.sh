@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# Start each example on the host, fetch its metadata document, and check the
+# Docking Protocol v0.6 rules: one JSON object, inline navigation/permissions/
+# roles/openapi, no hybrid path strings, no childrenEndpoint.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tmpdir="$(mktemp -d)"
+pids=()
+
+cleanup() {
+  for pid in "${pids[@]:-}"; do
+    kill "$pid" 2>/dev/null || true
+  done
+  rm -rf "$tmpdir"
+}
+trap cleanup EXIT
+
+wait_http() {
+  local url="$1"
+  local i
+  for i in $(seq 1 50); do
+    if curl -sf "$url" >/dev/null; then
+      return 0
+    fi
+    sleep 0.2
+  done
+  echo "timed out waiting for $url" >&2
+  return 1
+}
+
+echo "Building example apps for metadata checks…"
+(
+  cd "$root/calc-react"
+  npm ci --silent
+  npm run build --silent
+  go build -o "$tmpdir/calc-react" ./server
+)
+( cd "$root/calc-api" && go build -o "$tmpdir/calc-api" . )
+( cd "$root/verify-php" && composer install --no-interaction --prefer-dist --quiet )
+
+"$tmpdir/calc-react" --listen 127.0.0.1:18091 --static "$root/calc-react/dist" >"$tmpdir/calc-react.log" 2>&1 &
+pids+=($!)
+php -S 127.0.0.1:18092 "$root/calc-php/router.php" >"$tmpdir/calc-php.log" 2>&1 &
+pids+=($!)
+"$tmpdir/calc-api" --listen 127.0.0.1:18093 >"$tmpdir/calc-api.log" 2>&1 &
+pids+=($!)
+python3 "$root/sandbox-python/server.py" --host 127.0.0.1 --port 19090 >"$tmpdir/sandbox.log" 2>&1 &
+pids+=($!)
+(
+  cd "$root/verify-php"
+  GATEDOCK_ISSUERS=http://localhost:8080 \
+  GATEDOCK_JWKS_URL=http://localhost:8080/.well-known/jwks.json \
+  GATEDOCK_APP_ID=verify-php \
+  GATEDOCK_AUDIENCES=http://127.0.0.1:18094 \
+  php -S 127.0.0.1:18094 -t public public/index.php
+) >"$tmpdir/verify-php.log" 2>&1 &
+pids+=($!)
+
+wait_http http://127.0.0.1:18091/healthz
+wait_http http://127.0.0.1:18092/healthz
+wait_http http://127.0.0.1:18093/healthz
+wait_http http://127.0.0.1:19090/healthz
+wait_http http://127.0.0.1:18094/healthz
+
+python3 - "$tmpdir" <<'PY'
+import json, sys, urllib.error, urllib.request
+
+# verify-php requires a Gateway assertion on discovery, so this check only
+# confirms the default metadata path is present and rejects unsigned callers.
+# The other apps are open demos.
+
+FETCHES = [
+    ("calc-react", "http://127.0.0.1:18091/.well-known/gatedock/metadata.json", True),
+    ("calc-php", "http://127.0.0.1:18092/gatedock-metadata.php", True),
+    ("calc-api", "http://127.0.0.1:18093/.well-known/gatedock/metadata.json", True),
+    ("sandbox", "http://127.0.0.1:19090/.well-known/gatedock/metadata.json", True),
+]
+
+INLINE_KEYS = ("navigation", "permissions", "roles", "openapi")
+FORBIDDEN_TOP = ("entry", "nav", "uiMode", "childrenEndpoint")
+
+
+def fail(msg: str) -> None:
+    print(f"metadata check failed: {msg}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def fetch(url: str):
+    try:
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()
+
+
+def is_path_string(value) -> bool:
+    return isinstance(value, str)
+
+
+for app_id, url, expect_ok in FETCHES:
+    status, raw = fetch(url)
+    if status != 200:
+        fail(f"{app_id} {url} -> HTTP {status}")
+    try:
+        doc = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        fail(f"{app_id} metadata is not JSON: {exc}")
+    if not isinstance(doc, dict):
+        fail(f"{app_id} metadata is not an object")
+    if not str(doc.get("name") or "").strip():
+        fail(f"{app_id} missing name")
+    for key in FORBIDDEN_TOP:
+        if key in doc:
+            fail(f"{app_id} still has removed field {key}")
+    for key in INLINE_KEYS:
+        if key not in doc:
+            continue
+        if is_path_string(doc[key]):
+            fail(f"{app_id} {key} is a path string {doc[key]!r}; it must be inline JSON")
+        if key == "openapi" and not isinstance(doc[key], dict):
+            fail(f"{app_id} openapi must be an object")
+        if key != "openapi" and not isinstance(doc[key], (list, dict)):
+            fail(f"{app_id} {key} must be inline JSON")
+    perms = doc.get("permissions")
+    leaves = perms if isinstance(perms, list) else (perms or {}).get("permissions") if isinstance(perms, dict) else None
+    if isinstance(leaves, list):
+        for i, leaf in enumerate(leaves):
+            if isinstance(leaf, dict) and "childrenEndpoint" in leaf:
+                fail(f"{app_id} permissions[{i}] still has childrenEndpoint")
+    if app_id == "calc-react":
+        if not doc.get("defaultScriptModule"):
+            fail("calc-react missing defaultScriptModule")
+        if doc.get("defaultUIMode") != "mounted":
+            fail("calc-react defaultUIMode must be mounted")
+    print(f"ok  {app_id}: {url}")
+
+# calc-php must not serve the default well-known path; docking needs the Metadata URL.
+status, _ = fetch("http://127.0.0.1:18092/.well-known/gatedock/metadata.json")
+if status == 200:
+    fail("calc-php still serves /.well-known/gatedock/metadata.json; the Metadata URL demo should use /gatedock-metadata.php only")
+print("ok  calc-php default well-known path is unused (custom Metadata URL)")
+
+# verify-php discovery requires a Gateway assertion.
+status, _ = fetch("http://127.0.0.1:18094/.well-known/gatedock/metadata.json")
+if status != 401:
+    fail(f"verify-php unsigned metadata fetch -> HTTP {status}, expected 401")
+print("ok  verify-php metadata requires a Gateway assertion")
+print("all example metadata documents match Docking Protocol v0.6")
+PY

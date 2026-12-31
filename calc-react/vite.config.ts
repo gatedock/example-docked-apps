@@ -21,10 +21,10 @@ function refreshPreamble(): Plugin {
 /**
  * Production: library-mode ESM bundle at dist/ui/calc-react.js (mounted UI Mode).
  * Dev (`vite`): serve source with HMR. Point GateDock discovery at an absolute
- * entry (see GATEDOCK_MOUNTED_ENTRY on the calc-react Go server) so the Console
- * loads http://localhost:5174/src/gatedock-entry.tsx directly — Vite can then
- * HMR that graph. Relative /ui/calc-react.js through the Gateway cannot HMR
- * without rewriting every absolute Vite asset URL under /apps/<id>/.
+ * defaultScriptModule (see GATEDOCK_SCRIPT_MODULE on the calc-react Go server)
+ * so the Console loads http://localhost:5174/src/gatedock-entry.tsx directly —
+ * Vite can then HMR that graph. Relative /ui/calc-react.js through the Gateway
+ * cannot HMR without rewriting every absolute Vite asset URL under /apps/<id>/.
  */
 export default defineConfig(({ command }) => {
   const isServe = command === "serve";

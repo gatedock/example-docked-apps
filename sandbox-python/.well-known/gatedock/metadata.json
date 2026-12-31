@@ -1,5 +1,5 @@
 {
-  "discoveryVersion": "0.5",
+  "discoveryVersion": "0.6",
   "id": "sandbox",
   "name": "GateDock Sandbox",
   "version": "0.1.0",
@@ -54,9 +54,16 @@
       "label": "Windows Demo feature (extra nav requirement)"
     },
     {
-      "path": "/Sandbox/Accounts",
-      "label": "Sandbox Accounts",
-      "childrenEndpoint": "/api/permissions/accounts"
+      "path": "/Sandbox/Accounts/800101",
+      "label": "800101 General Fund"
+    },
+    {
+      "path": "/Sandbox/Accounts/800102",
+      "label": "800102 Research Grants"
+    },
+    {
+      "path": "/Sandbox/Accounts/800103",
+      "label": "800103 Student Fees"
     }
   ],
   "roles": [
@@ -82,6 +89,48 @@
       ]
     }
   ],
-  "openapi": "openapi.json",
+  "openapi": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "GateDock Sandbox API",
+      "version": "0.1.0",
+      "description": "Small JSON API for trying script calls through the GateDock Gateway. Call it at /apps/<instance-id>/api/... with a session cookie or a Bearer token."
+    },
+    "servers": [
+      { "url": "/", "description": "Docked App origin (GateDock rewrites this to /apps/<instance-id>)" }
+    ],
+    "paths": {
+      "/api/whoami": {
+        "get": {
+          "operationId": "whoami",
+          "summary": "Return the identity headers and decoded assertion the Gateway sent",
+          "responses": {
+            "200": { "description": "Identity as seen by the sandbox" }
+          }
+        }
+      },
+      "/api/accounts": {
+        "get": {
+          "operationId": "listAccounts",
+          "summary": "List the sample accounts",
+          "responses": {
+            "200": { "description": "Sample accounts" }
+          }
+        }
+      },
+      "/api/echo": {
+        "post": {
+          "operationId": "echo",
+          "summary": "Echo a JSON body back, and set an audit note",
+          "requestBody": {
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "responses": {
+            "200": { "description": "The same JSON body" }
+          }
+        }
+      }
+    }
+  },
   "health": "/healthz"
 }

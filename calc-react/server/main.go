@@ -1,5 +1,5 @@
 // Command calc-react serves the React Calculator Docked App
-// (mounted ESM entry + POST /api/add + App Discovery).
+// (mounted ESM script module + POST /api/add + App Discovery).
 package main
 
 import (
@@ -29,7 +29,6 @@ func main() {
 	app := &server{static: abs}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/gatedock/metadata.json", app.discovery)
-	mux.HandleFunc("/.well-known/gatedock/permissions.json", app.permissions)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
@@ -46,34 +45,39 @@ type server struct {
 }
 
 func (s *server) discovery(w http.ResponseWriter, r *http.Request) {
-	// Default: same-origin Gateway path. For Vite HMR, set GATEDOCK_MOUNTED_ENTRY
+	// Default: same-origin Gateway path. For Vite HMR, set GATEDOCK_SCRIPT_MODULE
 	// to an absolute URL (e.g. http://localhost:5174/src/gatedock-entry.tsx) so the
-	// Console loads the entry from the calc-react Vite server directly.
-	entry := strings.TrimSpace(os.Getenv("GATEDOCK_MOUNTED_ENTRY"))
-	if entry == "" {
-		entry = "/ui/calc-react.js"
+	// Console loads the module from the calc-react Vite server directly.
+	scriptModule := strings.TrimSpace(os.Getenv("GATEDOCK_SCRIPT_MODULE"))
+	if scriptModule == "" {
+		scriptModule = "/ui/calc-react.js"
 	}
 	writeJSON(w, map[string]any{
-		"discoveryVersion": "0.5",
-		"name":             "React Calculator",
-		"version":          "0.1.0",
-		"defaultUIMode":    "mounted",
-		"entry":            entry,
-		"packages":         map[string]string{"go": "1.22", "react": "19.0.0"},
+		"discoveryVersion":    "0.6",
+		"name":                "React Calculator",
+		"version":             "0.1.0",
+		"defaultUIMode":       "mounted",
+		"defaultScriptModule": scriptModule,
+		"packages":            map[string]string{"go": "1.22", "react": "19.0.0"},
 		"navigation": []map[string]any{
 			{
 				"category": "Calculators",
 				"label":    "React Calculator",
 				"path":     "/",
+				"uiMode":   "mounted",
 				"order":    10,
 				"icon":     "calculator",
 			},
 		},
-		"permissions": "permissions.json",
+		"permissions": []map[string]string{
+			{"path": "/Routes/{app-id}", "label": "Calculator"},
+			{"path": "/Routes/{app-id}/ui/calc-react.js", "label": "Calculator UI bundle"},
+			{"path": "/Routes/{app-id}/api/add", "label": "Add"},
+		},
 		"roles": []map[string]any{
 			{
-				"slug":        "user",
-				"name":        "Calculator User",
+				"slug": "user",
+				"name": "Calculator User",
 				"permissions": []string{
 					"/Routes/{app-id}",
 					"/Routes/{app-id}/ui/calc-react.js",
@@ -82,14 +86,6 @@ func (s *server) discovery(w http.ResponseWriter, r *http.Request) {
 			},
 		},
 		"health": "/healthz",
-	})
-}
-
-func (s *server) permissions(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, []map[string]string{
-		{"path": "/Routes/{app-id}", "label": "Calculator"},
-		{"path": "/Routes/{app-id}/ui/calc-react.js", "label": "Calculator UI bundle"},
-		{"path": "/Routes/{app-id}/api/add", "label": "Add"},
 	})
 }
 

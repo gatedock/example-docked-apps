@@ -10,9 +10,7 @@ Standard library only. Start it with:
 What it serves
 --------------
 Discovery (read by the GateDock Gateway, not by browsers):
-  /.well-known/gatedock/metadata.json   the Docking Protocol document (edit the file, reload)
-  /.well-known/gatedock/openapi.json   optional OpenAPI 3 description of the JSON API
-  /api/permissions/accounts            dynamic permission children (childrenEndpoint)
+  /.well-known/gatedock/metadata.json   the self-contained Docking Protocol document (edit the file, reload)
   /healthz                             optional dedicated health check
 
 Pages (seen by browsers through the Gateway at /apps/<instance-id>/...):
@@ -46,10 +44,10 @@ from urllib.parse import parse_qs, urlsplit
 # so you can edit metadata.json and just reload / refresh discovery.
 HERE = Path(__file__).resolve().parent
 METADATA_FILE = HERE / ".well-known" / "gatedock" / "metadata.json"
-OPENAPI_FILE = HERE / ".well-known" / "gatedock" / "openapi.json"
 
-# Sample "accounts" that stand in for rows in a real database. The dynamic
-# permission list and GET /api/accounts are both generated from this list.
+# Sample "accounts" that stand in for rows in a real database.
+# GET /api/accounts and the inline permission leaves in metadata.json both
+# use this list.
 ACCOUNTS = [
     ("800101", "General Fund"),
     ("800102", "Research Grants"),
@@ -98,14 +96,6 @@ def decode_assertion(token: str) -> dict:
 
 def pretty(obj) -> str:
     return json.dumps(obj, indent=2, sort_keys=False)
-
-
-def account_children() -> list:
-    """Dynamic permission leaves, in the v0.5 childrenEndpoint format."""
-    return [
-        {"path": f"/Sandbox/Accounts/{number}", "label": f"{number} {name}"}
-        for number, name in ACCOUNTS
-    ]
 
 
 # ---------------------------------------------------------------------------
@@ -238,8 +228,6 @@ def render_inspector(handler) -> bytes:
   <h2>Discovery documents</h2>
   <ul>
     <li><a href=".well-known/gatedock/metadata.json">metadata.json</a></li>
-    <li><a href=".well-known/gatedock/openapi.json">openapi.json</a></li>
-    <li><a href="api/permissions/accounts">dynamic permission children</a></li>
     <li><a href="api/whoami">GET api/whoami</a> and <a href="api/accounts">GET api/accounts</a></li>
   </ul>
   <p>Discovery links above are handy when browsing directly. Through the Gateway,
@@ -434,12 +422,8 @@ class SandboxHandler(BaseHTTPRequestHandler):
 
         if path == "/.well-known/gatedock/metadata.json":
             return self.send_file(METADATA_FILE, head)
-        if path == "/.well-known/gatedock/openapi.json":
-            return self.send_file(OPENAPI_FILE, head)
         if path == "/healthz":
             return self.send_bytes(200, b"ok\n", "text/plain; charset=utf-8", head=head)
-        if path == "/api/permissions/accounts":
-            return self.send_json(200, account_children(), head=head)
 
         if path in ("/", "", "/inspect"):
             return self.send_bytes(200, render_inspector(self), html_type, head=head)

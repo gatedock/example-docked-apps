@@ -10,7 +10,7 @@ This is the example to copy when a Docked App must not trust unsigned identity h
 |---|---|
 | `public/index.php` | Front controller. Every request enters here, including `/.well-known/gatedock/metadata.json`. |
 | `src/App.php` | Routes to controllers and maps verification failures to `401 {"error":"unauthorized"}`. |
-| `src/Controller/` | Health, discovery, home page, and `/api/whoami`. |
+| `src/Controller/` | Health, discovery metadata, home page, and `/api/whoami`. |
 | `src/GateDock/AssertionVerifier.php` | Self-contained verifier. Copy this class into a legacy PHP app. |
 | `tests/AssertionVerifierTest.php` | PHPUnit coverage for the claim contract. |
 
@@ -39,6 +39,14 @@ Missing or invalid assertions get HTTP 401 and `{"error":"unauthorized"}`. The r
 | `GATEDOCK_SKIP_AUDIENCE` | `1` to skip `aud`. |
 
 ## Run it
+
+From the repository root:
+
+```bash
+make app APP=verify-php
+```
+
+Or:
 
 ```bash
 cd verify-php
@@ -112,15 +120,17 @@ The Gateway signs discovery fetches with `X-GateDock-Assertion` (`caller_type=ga
 With a local GateDock from [gatedock/gatedock](https://github.com/gatedock/gatedock):
 
 ```bash
-./scripts/dev.sh --app verify-php=http://localhost:8094
+make dev ARGS='--app verify-php=http://localhost:8094'
 ```
 
 Or register it in **Admin → Docked Apps**:
 
-| Instance id | Base URL |
+| App ID | Base URL |
 |---|---|
 | `verify-php` | `http://localhost:8094` |
 
-The repo Compose stack starts this app and registers it automatically. Sign in at http://localhost:8080 with `admin` / `admin` and open **Identity → Verified Identity**.
+The repo Compose stack (`make up`) starts this app and registers it automatically. Sign in at http://localhost:8080 with `admin` / `admin` and open **Identity → Verified Identity**.
 
 When GateDock runs in Compose, the Gateway must use a URL it can reach (`http://verify-php:8094` on the Compose network). Set `GATEDOCK_ISSUERS` to the Gateway public URL (`iss`) and `GATEDOCK_JWKS_URL` to a JWKS address this container can reach.
+
+When GateDock runs in a container and this app runs on the host, use `http://host.lima.internal:8094` with nerdctl / Rancher Desktop, or `http://host.docker.internal:8094` with Docker.
