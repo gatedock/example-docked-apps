@@ -3,9 +3,9 @@
 and that the admin Console nav contains the expected Pages.
 
 GateDock has no standalone metadata validate command. Discovery runs inside
-the Gateway: registering an app fetches metadata.json with the real parser,
-resolves hybrid keys, and marks the app healthy. This script checks that
-result through the inventory and nav APIs.
+the Gateway: registering an app fetches the single metadata document with
+the real parser and marks the app healthy. This script checks that result
+through the inventory and nav APIs.
 """
 
 from __future__ import annotations
@@ -78,6 +78,21 @@ def main() -> None:
             fail(f"{app_id} default_ui_mode={mode!r}, expected {expect['ui_mode']!r}")
         if not app.get("discovery_json"):
             fail(f"{app_id} has empty discovery_json")
+        stored = app.get("discovery_json")
+        if isinstance(stored, str):
+            try:
+                stored = json.loads(stored)
+            except json.JSONDecodeError:
+                stored = None
+        if isinstance(stored, dict):
+            if "entry" in stored:
+                fail(f"{app_id} stored metadata still has entry")
+            if app_id == "calc-react" and not stored.get("defaultScriptModule"):
+                fail("calc-react stored metadata missing defaultScriptModule")
+        if app_id == "calc-php":
+            meta_url = app.get("metadata_url") or ""
+            if not str(meta_url).endswith("/gatedock-metadata.php"):
+                fail(f"calc-php metadata_url={meta_url!r}, expected a /gatedock-metadata.php URL")
         print(f"ok  {app_id}: healthy, UI Mode {mode}")
 
     _, nav = call("GET", "/api/console/nav")
@@ -93,6 +108,17 @@ def main() -> None:
     if api_pages:
         fail(f"api-only calc-api should not add nav Pages: {api_pages}")
     print("ok  calc-api has no nav Pages")
+
+    # Mounted calc-react: the Console loads defaultScriptModule through the Gateway.
+    req = urllib.request.Request(BASE + "/apps/calc-react/ui/calc-react.js")
+    try:
+        with opener.open(req, timeout=15) as resp:
+            body = resp.read()
+            if resp.status != 200 or not body:
+                fail(f"calc-react script module -> {resp.status} ({len(body)} bytes)")
+    except urllib.error.HTTPError as exc:
+        fail(f"GET /apps/calc-react/ui/calc-react.js -> {exc.code}")
+    print("ok  calc-react mounted script module loads")
     print("all example Docked Apps registered healthy with expected Pages")
 
 

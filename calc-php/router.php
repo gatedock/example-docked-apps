@@ -11,51 +11,47 @@ function send_json(mixed $data, int $status = 200): void
     exit;
 }
 
-if ($path === '/healthz') {
-    header('Content-Type: text/plain');
-    echo 'ok';
-    exit;
-}
-
-if ($path === '/.well-known/gatedock/metadata.json') {
-    send_json([
-        'discoveryVersion' => '0.5',
+function gatedock_metadata(): array
+{
+    return [
+        'discoveryVersion' => '0.6',
         'name' => 'PHP Calculator',
         'version' => '0.1.0',
         'defaultUIMode' => 'server-rendered',
         'packages' => [
             ['name' => 'php', 'version' => PHP_VERSION],
         ],
-        'navigation' => 'nav.json',
-        'permissions' => '/api/permissions.php',
-        'roles' => 'roles.json',
+        'navigation' => [[
+            'category' => 'Calculators',
+            'label' => 'PHP Calculator',
+            'path' => '/',
+            'requiredPermission' => '/Routes/{app-id}',
+            'order' => 20,
+            'icon' => 'calculator',
+        ]],
+        'permissions' => [
+            ['path' => '/Routes/{app-id}', 'label' => 'Calculator'],
+        ],
+        'roles' => [[
+            'slug' => 'user',
+            'name' => 'Calculator User',
+            'permissions' => ['/Routes/{app-id}'],
+        ]],
         'health' => '/healthz',
-    ]);
+    ];
 }
 
-if ($path === '/.well-known/gatedock/nav.json') {
-    send_json([[
-        'category' => 'Calculators',
-        'label' => 'PHP Calculator',
-        'path' => '/',
-        'requiredPermission' => '/Routes/{app-id}',
-        'order' => 20,
-        'icon' => 'calculator',
-    ]]);
+if ($path === '/healthz') {
+    header('Content-Type: text/plain');
+    echo 'ok';
+    exit;
 }
 
-if ($path === '/.well-known/gatedock/roles.json') {
-    send_json([[
-        'slug' => 'user',
-        'name' => 'Calculator User',
-        'permissions' => ['/Routes/{app-id}'],
-    ]]);
-}
-
-if ($path === '/api/permissions.php' || $path === '/.well-known/gatedock/permissions.json') {
-    send_json([
-        ['path' => '/Routes/{app-id}', 'label' => 'Calculator'],
-    ]);
+// Custom Metadata URL demo: GateDock fetches this PHP script when the admin
+// sets Metadata URL to <base URL>/gatedock-metadata.php. The default
+// /.well-known/gatedock/metadata.json path is intentionally not served.
+if ($path === '/gatedock-metadata.php') {
+    send_json(gatedock_metadata());
 }
 
 if ($path !== '/' && $path !== '') {
