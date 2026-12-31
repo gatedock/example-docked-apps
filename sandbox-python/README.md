@@ -112,20 +112,19 @@ page is docked, so links keep working whatever instance id you register.
 
 ## `metadata.json` field by field
 
-From the v0.6 Docking Protocol (GateDock `docs/specs/02-app-discovery.md`). Only `name` is required.
+From the Docking Protocol (GateDock `docs/specs/02-app-discovery.md`). Only `name` is required.
 Unknown fields are ignored. JSON has no comments, so the notes live here.
 
 | Field | In this sandbox | Meaning |
 |---|---|---|
-| `discoveryVersion` | `"0.6"` | Spec version the app implements. Optional. |
-| `id` | `"sandbox"` | Suggested slug only. GateDock assigns the App ID at registration. |
+| `id` | `"sandbox"` | Suggested identifier only. GateDock assigns the App ID at registration. |
 | `name` | `"GateDock Sandbox"` | Display name in the Web Console. Required. |
 | `version` | `"0.1.0"` | App version, shown in App Inventory. |
 | `defaultUIMode` | `"server-rendered"` | `mounted`, `server-rendered`, or `api-only`. Defaults to `server-rendered`. A Page may override it with its own `uiMode`. |
 | `packages` | `{ "python": "3" }` | Runtime and library inventory for App Inventory. An object map or an array of `{name, version}`. |
 | `navigation` | two Pages | Sidebar Pages. Inline JSON. Omitted means no sidebar entries. |
-| `permissions` | concrete leaves, including each sample account | Assignable permission leaves. Concrete leaves only, never wildcards. Omitted means GateDock synthesizes `/Routes/{app-id}/*`. |
-| `roles` | two roles | App-provided roles, synced as immutable roles named `<app-id>:<slug>`. |
+| `permissions` | path strings, including each sample account | Flat array of assignable permission paths. Concrete leaves only, never wildcards. Omitted means GateDock synthesizes `/Routes/{app-id}/*`. |
+| `roles` | two roles | App-provided roles with `roleId`, synced as immutable roles named `<app-id>:<roleId>`. |
 | `openapi` | inline OpenAPI 3 object | Used by API Docs. |
 
 The metadata fetch is the health check: a 2xx or 304 means healthy. There is no `health` field. Keep this endpoint dynamic so GateDock can tell when the app is down.
@@ -145,7 +144,8 @@ The metadata fetch is the health check: a 2xx or 304 means healthy. There is no 
 
 ### Permissions
 
-- `{app-id}` is expanded by GateDock to the App ID, so `/Routes/{app-id}/inspect` becomes `/Routes/sandbox/inspect`.
+- `permissions` is a flat array of path strings, for example `"/Routes/{app-id}/inspect"`. IAM Admin shows the path only.
+- GateDock expands `{app-id}` across the entire metadata document, so `/Routes/{app-id}/inspect` becomes `/Routes/sandbox/inspect`.
 - `/Routes/...` leaves mirror real URL paths (lowercase, same as the URL), because the Gateway authorizes by path.
 - `/Sandbox/Accounts/800101`, `800102`, and `800103` are org-wide domain leaves listed inline.
   The IAM Admin UI then offers wildcards such as `/Sandbox/Accounts/*`.

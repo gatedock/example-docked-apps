@@ -22,7 +22,6 @@ function gatedock_ready(): ?string
 function gatedock_metadata(): array
 {
     return [
-        'discoveryVersion' => '0.6',
         'name' => 'PHP Calculator',
         'version' => '0.1.0',
         'defaultUIMode' => 'server-rendered',
@@ -38,10 +37,10 @@ function gatedock_metadata(): array
             'icon' => 'calculator',
         ]],
         'permissions' => [
-            ['path' => '/Routes/{app-id}', 'label' => 'Calculator'],
+            '/Routes/{app-id}',
         ],
         'roles' => [[
-            'slug' => 'user',
+            'roleId' => 'user',
             'name' => 'Calculator User',
             'permissions' => ['/Routes/{app-id}'],
         ]],

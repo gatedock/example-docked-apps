@@ -1,5 +1,4 @@
 {
-  "discoveryVersion": "0.6",
   "id": "sandbox",
   "name": "GateDock Sandbox",
   "version": "0.1.0",
@@ -25,50 +24,20 @@
     }
   ],
   "permissions": [
-    {
-      "path": "/Routes/{app-id}/inspect",
-      "label": "Request Inspector page"
-    },
-    {
-      "path": "/Routes/{app-id}/windows",
-      "label": "Windows Demo page"
-    },
-    {
-      "path": "/Routes/{app-id}/windows/detail",
-      "label": "Windows Demo detail window"
-    },
-    {
-      "path": "/Routes/{app-id}/api/whoami",
-      "label": "API: whoami"
-    },
-    {
-      "path": "/Routes/{app-id}/api/accounts",
-      "label": "API: list accounts"
-    },
-    {
-      "path": "/Routes/{app-id}/api/echo",
-      "label": "API: echo"
-    },
-    {
-      "path": "/Sandbox/Windows",
-      "label": "Windows Demo feature (extra nav requirement)"
-    },
-    {
-      "path": "/Sandbox/Accounts/800101",
-      "label": "800101 General Fund"
-    },
-    {
-      "path": "/Sandbox/Accounts/800102",
-      "label": "800102 Research Grants"
-    },
-    {
-      "path": "/Sandbox/Accounts/800103",
-      "label": "800103 Student Fees"
-    }
+    "/Routes/{app-id}/inspect",
+    "/Routes/{app-id}/windows",
+    "/Routes/{app-id}/windows/detail",
+    "/Routes/{app-id}/api/whoami",
+    "/Routes/{app-id}/api/accounts",
+    "/Routes/{app-id}/api/echo",
+    "/Sandbox/Windows",
+    "/Sandbox/Accounts/800101",
+    "/Sandbox/Accounts/800102",
+    "/Sandbox/Accounts/800103"
   ],
   "roles": [
     {
-      "slug": "viewer",
+      "roleId": "viewer",
       "name": "Sandbox Viewer",
       "description": "Can open the sandbox Pages",
       "permissions": [
@@ -79,7 +48,7 @@
       ]
     },
     {
-      "slug": "api-user",
+      "roleId": "api-user",
       "name": "Sandbox API User",
       "description": "Can call the sandbox JSON API",
       "permissions": [

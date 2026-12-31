@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Start each example on the host, fetch its metadata document, and check the
-# Docking Protocol v0.6 rules: one JSON object, inline navigation/permissions/
-# roles/openapi, no hybrid path strings, no childrenEndpoint.
+# Docking Protocol rules: one JSON object, inline navigation/permissions/
+# roles/openapi, path-string permissions, roles[].roleId, no discoveryVersion,
+# no hybrid path strings, no childrenEndpoint.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -91,7 +92,7 @@ FETCHES = [
 ]
 
 INLINE_KEYS = ("navigation", "permissions", "roles", "openapi")
-FORBIDDEN_TOP = ("entry", "nav", "uiMode", "childrenEndpoint")
+FORBIDDEN_TOP = ("entry", "nav", "uiMode", "childrenEndpoint", "discoveryVersion")
 
 
 def fail(msg: str) -> None:
@@ -138,11 +139,31 @@ for app_id, url, expect_ok in FETCHES:
         if key != "openapi" and not isinstance(doc[key], (list, dict)):
             fail(f"{app_id} {key} must be inline JSON")
     perms = doc.get("permissions")
-    leaves = perms if isinstance(perms, list) else (perms or {}).get("permissions") if isinstance(perms, dict) else None
-    if isinstance(leaves, list):
-        for i, leaf in enumerate(leaves):
-            if isinstance(leaf, dict) and "childrenEndpoint" in leaf:
-                fail(f"{app_id} permissions[{i}] still has childrenEndpoint")
+    if perms is not None:
+        if not isinstance(perms, list):
+            fail(f"{app_id} permissions must be a flat array of path strings, got {type(perms).__name__}")
+        for i, leaf in enumerate(perms):
+            if isinstance(leaf, dict):
+                fail(f"{app_id} permissions[{i}] is still a {{path, label}} object; use a path string")
+            if not isinstance(leaf, str) or not leaf.startswith("/"):
+                fail(f"{app_id} permissions[{i}] must be a path string, got {leaf!r}")
+    roles = doc.get("roles")
+    if roles is not None:
+        if not isinstance(roles, list):
+            fail(f"{app_id} roles must be an array, got {type(roles).__name__}")
+        for i, role in enumerate(roles):
+            if not isinstance(role, dict):
+                fail(f"{app_id} roles[{i}] must be an object")
+            if "slug" in role:
+                fail(f"{app_id} roles[{i}] still has slug; use roleId")
+            if not str(role.get("roleId") or "").strip():
+                fail(f"{app_id} roles[{i}] missing roleId")
+            role_perms = role.get("permissions")
+            if not isinstance(role_perms, list):
+                fail(f"{app_id} roles[{i}].permissions must be an array of path strings")
+            for j, leaf in enumerate(role_perms):
+                if not isinstance(leaf, str) or not leaf.startswith("/"):
+                    fail(f"{app_id} roles[{i}].permissions[{j}] must be a path string, got {leaf!r}")
     if app_id == "calc-react":
         if not doc.get("defaultScriptModule"):
             fail("calc-react missing defaultScriptModule")
@@ -179,5 +200,5 @@ status, _ = fetch("http://127.0.0.1:18094/.well-known/gatedock/metadata.json")
 if status != 401:
     fail(f"verify-php unsigned metadata fetch -> HTTP {status}, expected 401")
 print("ok  verify-php metadata requires a Gateway assertion")
-print("all example metadata documents match Docking Protocol v0.6")
+print("all example metadata documents match the Docking Protocol")
 PY

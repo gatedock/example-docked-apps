@@ -95,6 +95,22 @@ def main() -> None:
         if isinstance(stored, dict):
             if "entry" in stored:
                 fail(f"{app_id} stored metadata still has entry")
+            if "discoveryVersion" in stored:
+                fail(f"{app_id} stored metadata still has discoveryVersion")
+            perms = stored.get("permissions")
+            if isinstance(perms, list):
+                for i, leaf in enumerate(perms):
+                    if not isinstance(leaf, str):
+                        fail(f"{app_id} stored permissions[{i}] must be a path string, got {leaf!r}")
+            roles = stored.get("roles")
+            if isinstance(roles, list):
+                for i, role in enumerate(roles):
+                    if not isinstance(role, dict):
+                        fail(f"{app_id} stored roles[{i}] must be an object")
+                    if "slug" in role:
+                        fail(f"{app_id} stored roles[{i}] still has slug; use roleId")
+                    if not str(role.get("roleId") or "").strip():
+                        fail(f"{app_id} stored roles[{i}] missing roleId")
             if app_id == "calc-react" and not stored.get("defaultScriptModule"):
                 fail("calc-react stored metadata missing defaultScriptModule")
         if app_id == "calc-php":

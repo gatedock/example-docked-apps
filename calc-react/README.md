@@ -10,7 +10,7 @@ This is an intentionally open demo: discovery documents and API handlers do not 
 
 - `defaultUIMode`: `mounted` with top-level `defaultScriptModule`
 - The Calculators Page sets `uiMode`: `mounted` and uses `path` as its only location field
-- Inline `navigation`, `permissions`, and an app-provided **Calculator User** role
+- Inline `navigation`, path-string `permissions`, and an app-provided **Calculator User** role (`roleId`: `user`)
 - `X-GateDock-Audit-Note` on a successful add
 - Optional Vite HMR via `GATEDOCK_SCRIPT_MODULE`
 - Dynamic metadata: the discovery handler checks that the built UI bundle exists and returns 503 if it does not. That fetch is GateDock's health check.

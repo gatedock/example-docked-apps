@@ -4,7 +4,7 @@ Home for example [GateDock](https://github.com/gatedock/gatedock) Docked Apps, k
 
 GateDock is an open-source web app portal and API gateway. Project site: [https://gatedock.org](https://gatedock.org).
 
-These examples implement Docking Protocol **v0.6**: one self-contained metadata document. `navigation`, `permissions`, `roles`, and `openapi` are inline JSON. GateDock fetches that document from `<base URL>/.well-known/gatedock/metadata.json` by default, or from an admin-set same-origin **Metadata URL**.
+These examples implement the Docking Protocol: one self-contained metadata document. `navigation`, `permissions`, `roles`, and `openapi` are inline JSON. `permissions` is a flat array of path strings such as `"/Routes/{app-id}/Networks"`. App-provided roles use `roleId`. There is no `discoveryVersion` field. GateDock expands `{app-id}` across the entire metadata document. GateDock fetches that document from `<base URL>/.well-known/gatedock/metadata.json` by default, or from an admin-set same-origin **Metadata URL**.
 
 The metadata fetch **is** the health check. A 2xx or 304 response means the app is healthy; a failed fetch or non-success status means it is down. There is no separate `health` field or probe. Serve metadata from a dynamic handler, run the app's own lightweight checks while generating the response, and return a non-2xx (for example 503) when unhealthy. A static `metadata.json` served by a separate web server stays healthy even if the app behind it is dead. `calc-api` is the ETag reference: it answers `If-None-Match` with 304.
 
@@ -105,7 +105,7 @@ This repo's Compose stack keeps the apps on the Compose network, so bootstrap us
 
 ## Contract
 
-A Docked App publishes one JSON metadata document. GateDock fetches that URL, mounts the app at `/apps/<app-id>/`, and authorizes requests by path. The same fetch is the health check: keep the metadata endpoint dynamic so a 2xx or 304 means the process can still serve traffic. These examples are the proof that HTTP plus that document is the whole contract.
+A Docked App publishes one JSON metadata document. GateDock fetches that URL, expands `{app-id}` across the whole document, mounts the app at `/apps/<app-id>/`, and authorizes requests by path. The same fetch is the health check: keep the metadata endpoint dynamic so a 2xx or 304 means the process can still serve traffic. These examples are the proof that HTTP plus that document is the whole contract.
 
 ## License
 

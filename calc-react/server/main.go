@@ -55,7 +55,6 @@ func (s *server) discovery(w http.ResponseWriter, r *http.Request) {
 		scriptModule = "/ui/calc-react.js"
 	}
 	writeJSON(w, map[string]any{
-		"discoveryVersion":    "0.6",
 		"name":                "React Calculator",
 		"version":             "0.1.0",
 		"defaultUIMode":       "mounted",
@@ -71,15 +70,15 @@ func (s *server) discovery(w http.ResponseWriter, r *http.Request) {
 				"icon":     "calculator",
 			},
 		},
-		"permissions": []map[string]string{
-			{"path": "/Routes/{app-id}", "label": "Calculator"},
-			{"path": "/Routes/{app-id}/ui/calc-react.js", "label": "Calculator UI bundle"},
-			{"path": "/Routes/{app-id}/api/add", "label": "Add"},
+		"permissions": []string{
+			"/Routes/{app-id}",
+			"/Routes/{app-id}/ui/calc-react.js",
+			"/Routes/{app-id}/api/add",
 		},
 		"roles": []map[string]any{
 			{
-				"slug": "user",
-				"name": "Calculator User",
+				"roleId": "user",
+				"name":   "Calculator User",
 				"permissions": []string{
 					"/Routes/{app-id}",
 					"/Routes/{app-id}/ui/calc-react.js",

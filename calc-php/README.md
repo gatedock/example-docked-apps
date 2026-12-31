@@ -10,7 +10,7 @@ This is an intentionally open demo: discovery documents and the form do not veri
 
 - `defaultUIMode`: `server-rendered`
 - Custom **Metadata URL**: metadata is served from the PHP script `/gatedock-metadata.php`, not from `/.well-known/gatedock/metadata.json`
-- Inline `navigation`, `permissions`, and `roles` in that one document
+- Inline `navigation`, path-string `permissions`, and `roles` (`roleId`) in that one document
 - Shared **Calculators** category with the React calculator
 - Identity headers (`X-GateDock-User`, roles, groups) on the rendered page
 - `X-GateDock-Audit-Note` on a successful add
