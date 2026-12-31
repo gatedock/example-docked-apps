@@ -13,8 +13,9 @@ This is an intentionally open demo: discovery documents and API handlers do not 
 - Inline `navigation`, `permissions`, and an app-provided **Calculator User** role
 - `X-GateDock-Audit-Note` on a successful add
 - Optional Vite HMR via `GATEDOCK_SCRIPT_MODULE`
+- Dynamic metadata: the discovery handler checks that the built UI bundle exists and returns 503 if it does not. That fetch is GateDock's health check.
 
-Discovery metadata has no `routes` key. The Gateway authorizes `/apps/calc-react/<path>` as `/Routes/calc-react/<path>`.
+Discovery metadata has no `routes` key and no `health` field. The Gateway authorizes `/apps/calc-react/<path>` as `/Routes/calc-react/<path>`.
 
 ## Run it
 
@@ -38,8 +39,7 @@ Direct checks:
 
 | URL | What it is |
 |---|---|
-| http://localhost:8091/.well-known/gatedock/metadata.json | Docking Protocol document |
-| http://localhost:8091/healthz | Health check |
+| http://localhost:8091/.well-known/gatedock/metadata.json | Docking Protocol document and health check (2xx = healthy) |
 | POST http://localhost:8091/api/add | JSON `{ "a": 2, "b": 3 }` |
 
 For Vite HMR, run `npm run dev` (port 5174) and start the Go server with `GATEDOCK_SCRIPT_MODULE=http://localhost:5174/src/gatedock-entry.tsx`.

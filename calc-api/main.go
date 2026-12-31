@@ -2,6 +2,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -19,10 +21,6 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/gatedock/metadata.json", app.discovery)
 	mux.HandleFunc("/mcp", app.mcp)
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok"))
-	})
 	mux.HandleFunc("/api/add", app.add)
 
 	log.Printf("API Calculator listening on %s", *addr)
@@ -33,7 +31,15 @@ func main() {
 type API struct{}
 
 func (a *API) discovery(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, map[string]any{
+	// GateDock treats this metadata fetch as the health check: 2xx or 304 is
+	// healthy, anything else is down. Run lightweight dependency checks here
+	// and return 503 when the app cannot serve traffic. This demo has no
+	// database or upstreams, so there is nothing to probe.
+	if err := a.ready(); err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	writeMetadata(w, r, map[string]any{
 		"discoveryVersion": "0.6",
 		"name":             "API Calculator",
 		"version":          "0.1.0",
@@ -42,7 +48,6 @@ func (a *API) discovery(w http.ResponseWriter, r *http.Request) {
 		"permissions": []map[string]string{
 			{"path": "/Routes/{app-id}/api/add", "label": "Add"},
 			{"path": "/Routes/{app-id}/mcp", "label": "MCP"},
-			{"path": "/Routes/{app-id}/healthz", "label": "Health"},
 		},
 		"openapi": openAPIDocument(),
 		"mcp_url": "/mcp",
@@ -53,12 +58,16 @@ func (a *API) discovery(w http.ResponseWriter, r *http.Request) {
 				"permissions": []string{
 					"/Routes/{app-id}/api/add",
 					"/Routes/{app-id}/mcp",
-					"/Routes/{app-id}/healthz",
 				},
 			},
 		},
-		"health": "/healthz",
 	})
+}
+
+// ready is the hook for dependency checks. Return an error to make GateDock
+// mark this app down.
+func (a *API) ready() error {
+	return nil
 }
 
 func openAPIDocument() map[string]any {
@@ -286,6 +295,38 @@ func (a *API) add(w http.ResponseWriter, r *http.Request) {
 		"a": av, "b": bv, "sum": sum,
 		"user": user, "auth_type": authType,
 	})
+}
+
+// writeMetadata serves the Docking Protocol document with an ETag so GateDock
+// can poll cheaply: If-None-Match that matches returns 304, which still counts
+// as healthy. Health checks must run before this helper.
+func writeMetadata(w http.ResponseWriter, r *http.Request, v any) {
+	body, err := json.Marshal(v)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "metadata encode failed")
+		return
+	}
+	body = append(body, '\n')
+	sum := sha256.Sum256(body)
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", "no-cache")
+	if etagMatches(r.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(body)
+}
+
+func etagMatches(header, etag string) bool {
+	for _, part := range strings.Split(header, ",") {
+		part = strings.TrimSpace(part)
+		if part == "*" || part == etag {
+			return true
+		}
+	}
+	return false
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

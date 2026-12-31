@@ -7,7 +7,6 @@ use GateDock\AssertionVerifier;
 use RuntimeException;
 use VerifyPhp\Controller\ApiController;
 use VerifyPhp\Controller\DiscoveryController;
-use VerifyPhp\Controller\HealthController;
 use VerifyPhp\Controller\HomeController;
 
 /**
@@ -31,14 +30,13 @@ final class App
             $path = rtrim($path, '/') ?: '/';
         }
 
-        if ($path === '/healthz') {
-            (new HealthController())->handle();
-            return;
-        }
-
         $discovery = new DiscoveryController();
         if ($path === '/.well-known/gatedock/metadata.json') {
             $this->requireAssertion(AssertionVerifier::MODE_DISCOVERY);
+            if ($reason = $discovery->ready()) {
+                self::json(['error' => $reason], 503);
+                return;
+            }
             $discovery->metadata();
             return;
         }

@@ -54,7 +54,7 @@ services:
 
   # Sidecar that registers example Docked Apps once GateDock is healthy.
   # nerdctl compose ignores depends_on: condition: service_healthy, so this
-  # waits on /healthz itself.
+  # waits on GateDock /healthz and on each app's metadata URL itself.
   bootstrap:
     image: curlimages/curl:8.10.1
     depends_on:
@@ -66,13 +66,13 @@ services:
       - |
         set -e
         echo "Waiting for GateDock health…"
-        until curl -sf http://gatedock:8080/healthz >/dev/null; do sleep 1; done
+        until curl -sf --connect-timeout 2 --max-time 5 http://gatedock:8080/healthz >/dev/null; do sleep 1; done
         echo "Waiting for example Docked Apps…"
-        until curl -sf http://calc-react:8091/healthz >/dev/null; do sleep 1; done
-        until curl -sf http://calc-php:8092/healthz >/dev/null; do sleep 1; done
-        until curl -sf http://calc-api:8093/healthz >/dev/null; do sleep 1; done
-        until curl -sf http://sandbox-python:9090/healthz >/dev/null; do sleep 1; done
-        until curl -sf http://verify-php:8094/healthz >/dev/null; do sleep 1; done
+        until curl -sf --connect-timeout 2 --max-time 5 http://calc-react:8091/.well-known/gatedock/metadata.json >/dev/null; do sleep 1; done
+        until curl -sf --connect-timeout 2 --max-time 5 http://calc-php:8092/gatedock-metadata.php >/dev/null; do sleep 1; done
+        until curl -sf --connect-timeout 2 --max-time 5 http://calc-api:8093/.well-known/gatedock/metadata.json >/dev/null; do sleep 1; done
+        until curl -sf --connect-timeout 2 --max-time 5 http://sandbox-python:9090/.well-known/gatedock/metadata.json >/dev/null; do sleep 1; done
+        until code=$$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 2 --max-time 5 http://verify-php:8094/.well-known/gatedock/metadata.json); [ "$$code" = "401" ] || [ "$$code" = "200" ]; do sleep 1; done
         echo "Bootstrapping example Docked Apps…"
         curl -sf -c /tmp/cj -H 'Content-Type: application/json' \
           -d '{"username":"admin","password":"admin"}' \

@@ -73,6 +73,14 @@ def main() -> None:
             fail(f"{app_id} is not healthy: {app.get('health_message')!r} stale={app.get('stale')}")
         if app.get("stale"):
             fail(f"{app_id} is stale: {app.get('health_message')!r}")
+        stored_preview = app.get("discovery_json")
+        if isinstance(stored_preview, str):
+            try:
+                stored_preview = json.loads(stored_preview)
+            except json.JSONDecodeError:
+                stored_preview = None
+        if isinstance(stored_preview, dict) and "health" in stored_preview:
+            fail(f"{app_id} stored metadata still has health")
         mode = app.get("default_ui_mode")
         if mode != expect["ui_mode"]:
             fail(f"{app_id} default_ui_mode={mode!r}, expected {expect['ui_mode']!r}")

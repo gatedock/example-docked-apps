@@ -14,8 +14,9 @@ This is an intentionally open demo: discovery documents and API handlers do not 
 - `GET` and `POST /api/add`
 - MCP tool `add`, exposed by GateDock as `calc-api__add`
 - `X-GateDock-Audit-Note` on a successful add
+- Dynamic metadata with ETag: GateDock's health check is this fetch. `If-None-Match` that matches returns 304, which still counts as healthy. This demo has no dependencies; a real app would run its checks while generating metadata and return 503 when unhealthy.
 
-Discovery metadata has no `routes` key. The Gateway authorizes `/apps/calc-api/<path>` as `/Routes/calc-api/<path>`.
+Discovery metadata has no `routes` key and no `health` field. The Gateway authorizes `/apps/calc-api/<path>` as `/Routes/calc-api/<path>`.
 
 ## Run it
 
@@ -38,8 +39,7 @@ Direct checks:
 
 | URL | What it is |
 |---|---|
-| http://localhost:8093/.well-known/gatedock/metadata.json | Docking Protocol document (OpenAPI is inline) |
-| http://localhost:8093/healthz | Health check |
+| http://localhost:8093/.well-known/gatedock/metadata.json | Docking Protocol document and health check (OpenAPI is inline; ETag/304 supported) |
 | http://localhost:8093/api/add?a=12&b=30 | Add two numbers |
 
 ## Dock it

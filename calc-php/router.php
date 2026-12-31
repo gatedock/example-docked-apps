@@ -11,6 +11,14 @@ function send_json(mixed $data, int $status = 200): void
     exit;
 }
 
+function gatedock_ready(): ?string
+{
+    // GateDock treats the metadata fetch as the health check. Run lightweight
+    // dependency checks here and return a message to answer 503. This demo has
+    // no database or upstreams, so there is nothing to probe.
+    return null;
+}
+
 function gatedock_metadata(): array
 {
     return [
@@ -37,20 +45,17 @@ function gatedock_metadata(): array
             'name' => 'Calculator User',
             'permissions' => ['/Routes/{app-id}'],
         ]],
-        'health' => '/healthz',
     ];
-}
-
-if ($path === '/healthz') {
-    header('Content-Type: text/plain');
-    echo 'ok';
-    exit;
 }
 
 // Custom Metadata URL demo: GateDock fetches this PHP script when the admin
 // sets Metadata URL to <base URL>/gatedock-metadata.php. The default
 // /.well-known/gatedock/metadata.json path is intentionally not served.
+// A 2xx or 304 on this URL is healthy; 503 means the app is down.
 if ($path === '/gatedock-metadata.php') {
+    if ($reason = gatedock_ready()) {
+        send_json(['error' => $reason], 503);
+    }
     send_json(gatedock_metadata());
 }
 

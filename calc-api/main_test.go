@@ -87,6 +87,24 @@ func TestDiscoveryOpen(t *testing.T) {
 	if doc["mcp_url"] != "/mcp" {
 		t.Fatalf("mcp_url: %v", doc["mcp_url"])
 	}
+	if _, hasHealth := doc["health"]; hasHealth {
+		t.Fatalf("metadata must not advertise a separate health field: %v", doc["health"])
+	}
+	etag := rr.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("metadata response missing ETag")
+	}
+
+	rr = httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/.well-known/gatedock/metadata.json", nil)
+	req.Header.Set("If-None-Match", etag)
+	mux.ServeHTTP(rr, req)
+	if rr.Code != http.StatusNotModified {
+		t.Fatalf("conditional metadata status %d, want 304", rr.Code)
+	}
+	if rr.Body.Len() != 0 {
+		t.Fatalf("304 body should be empty, got %q", rr.Body.String())
+	}
 }
 
 func TestMCPAddTool(t *testing.T) {

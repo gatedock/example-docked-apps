@@ -14,10 +14,11 @@ This is an intentionally open demo: discovery documents and the form do not veri
 - Shared **Calculators** category with the React calculator
 - Identity headers (`X-GateDock-User`, roles, groups) on the rendered page
 - `X-GateDock-Audit-Note` on a successful add
+- Dynamic metadata: `/gatedock-metadata.php` is generated on each request. GateDock uses that fetch as the health check. This demo has no dependencies; a real app would run its checks here and return 503 when unhealthy.
 
 When you register this app, leave Base URL as the calculator origin and set Metadata URL to that origin plus `/gatedock-metadata.php`.
 
-Discovery metadata has no `routes` key. The Gateway authorizes `/apps/calc-php/<path>` as `/Routes/calc-php/<path>`.
+Discovery metadata has no `routes` key and no `health` field. The Gateway authorizes `/apps/calc-php/<path>` as `/Routes/calc-php/<path>`.
 
 ## Run it
 
@@ -38,8 +39,7 @@ Direct checks:
 
 | URL | What it is |
 |---|---|
-| http://localhost:8092/gatedock-metadata.php | Docking Protocol document (Metadata URL) |
-| http://localhost:8092/healthz | Health check |
+| http://localhost:8092/gatedock-metadata.php | Docking Protocol document and health check (Metadata URL; 2xx = healthy) |
 | http://localhost:8092/ | Calculator form |
 
 ## Dock it
