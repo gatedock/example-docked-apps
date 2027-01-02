@@ -6,12 +6,13 @@ GateDock is an open-source web app portal and API gateway. Project site: [https:
 
 These examples implement the Docking Protocol: one self-contained metadata document. `navigation`, `permissions`, `roles`, and `openapi` are inline JSON. `permissions` is a flat array of path strings such as `"/Routes/{app-id}/Networks"`. App-provided roles use `roleId`. There is no `discoveryVersion` field. GateDock expands `{app-id}` across the entire metadata document. GateDock fetches that document from `<base URL>/.well-known/gatedock/metadata.json` by default, or from an admin-set same-origin **Metadata URL**.
 
-The metadata fetch **is** the health check. A 2xx or 304 response means the app is healthy; a failed fetch or non-success status means it is down. There is no separate `health` field or probe. Serve metadata from a dynamic handler, run the app's own lightweight checks while generating the response, and return a non-2xx (for example 503) when unhealthy. A static `metadata.json` served by a separate web server stays healthy even if the app behind it is dead. `calc-api` is the ETag reference: it answers `If-None-Match` with 304.
+The metadata fetch **is** the health check. A 2xx or 304 response means the app is healthy; a failed fetch or non-success status means it is down. There is no separate `health` field or probe. Serve metadata from a dynamic handler, run the app's own lightweight checks while generating the response, and return a non-2xx (for example 503) when unhealthy. A static `metadata.json` served by a separate web server stays healthy even if the app behind it is dead. `calc-static` is the fully static case: the files *are* the app. `calc-api` is the ETag reference: it answers `If-None-Match` with 304.
 
 ## Apps
 
 | Folder | App ID | Port | UI Mode | What it shows |
 |---|---|---|---|---|
+| [`calc-static/`](calc-static/) | `calc` | 8095 | `mounted` | Fully static React calculator; relative `defaultScriptModule`; no server or `/api` |
 | [`calc-react/`](calc-react/) | `calc-react` | 8091 | `mounted` | React + Vite ESM bundle; top-level `defaultScriptModule`; **Calculators** nav |
 | [`calc-php/`](calc-php/) | `calc-php` | 8092 | `server-rendered` | PHP form in a same-origin iframe; metadata from `/gatedock-metadata.php` (custom Metadata URL) |
 | [`calc-api/`](calc-api/) | `calc-api` | 8093 | `api-only` | Headless add API, inline OpenAPI, and MCP `add`; no sidebar Pages |
@@ -29,7 +30,7 @@ The calculator and sandbox apps are intentionally open demos: they do not verify
 
 ## Run everything
 
-Needs Docker Compose or `nerdctl compose` (Rancher Desktop on macOS). One command starts GateDock, builds the five apps, and registers them:
+Needs Docker Compose or `nerdctl compose` (Rancher Desktop on macOS). One command starts GateDock, builds the example apps, and registers them:
 
 ```bash
 make up
@@ -49,7 +50,7 @@ The bootstrap sidecar logs in as the dev admin and registers each app through th
 
 After sign-in, the admin sidebar should include:
 
-- **Calculators → React Calculator** and **PHP Calculator**
+- **Calculators → Calculator**, **React Calculator**, and **PHP Calculator**
 - **Sandbox → Request Inspector** and **Windows Demo**
 - **Identity → Verified Identity**
 - Core Pages (IAM Admin, App Inventory, Audit Log Viewer, API Docs)
@@ -59,7 +60,7 @@ After sign-in, the admin sidebar should include:
 To run a single example on the host:
 
 ```bash
-make app APP=calc-react    # or calc-php, calc-api, sandbox, verify-php
+make app APP=calc-static    # or calc-react, calc-php, calc-api, sandbox, verify-php
 ```
 
 ## Register in GateDock
@@ -70,16 +71,17 @@ Compose already registers the apps. For a host GateDock (`make dev` in a gatedoc
 
 | App ID | Base URL (GateDock on the host) | Metadata URL |
 |---|---|---|
+| `calc` | `http://localhost:3000` | *(leave empty)* |
 | `calc-react` | `http://localhost:8091` | *(leave empty)* |
 | `calc-php` | `http://localhost:8092` | `http://localhost:8092/gatedock-metadata.php` |
 | `calc-api` | `http://localhost:8093` | *(leave empty)* |
 | `sandbox` | `http://localhost:9090` | *(leave empty)* |
 | `verify-php` | `http://localhost:8094` | *(leave empty)* |
 
-`make dev --app <id>=<base-url>` sets App ID and Base URL only. After GateDock is up, open **App Inventory**, edit **calc-php**, and set the Metadata URL above. The other four apps work with `--app` alone:
+`make dev --app <id>=<base-url>` sets App ID and Base URL only. After GateDock is up, open **App Inventory**, edit **calc-php**, and set the Metadata URL above. The other apps work with `--app` alone:
 
 ```bash
-make dev ARGS='--app calc-react=http://localhost:8091 --app calc-api=http://localhost:8093 --app sandbox=http://localhost:9090 --app verify-php=http://localhost:8094'
+make dev ARGS='--app calc=http://localhost:3000 --app calc-react=http://localhost:8091 --app calc-api=http://localhost:8093 --app sandbox=http://localhost:9090 --app verify-php=http://localhost:8094'
 ```
 
 Then add `calc-php` in App Inventory with Base URL `http://localhost:8092` and Metadata URL `http://localhost:8092/gatedock-metadata.php`.

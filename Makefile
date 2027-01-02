@@ -13,7 +13,7 @@ help:
 	@echo "make up              Start GateDock and every example Docked App"
 	@echo "make down            Stop the stack"
 	@echo "make logs            Follow Compose logs"
-	@echo "make app APP=<name>  Run one example on the host (calc-react, calc-php, calc-api, sandbox, verify-php)"
+	@echo "make app APP=<name>  Run one example on the host (calc-static, calc-react, calc-php, calc-api, sandbox, verify-php)"
 	@echo "make check           Fetch each example metadata document and validate it"
 
 up:
@@ -35,7 +35,7 @@ logs:
 	$(COMPOSE) logs -f
 
 app:
-	@if [ -z "$(APP)" ]; then echo "usage: make app APP=calc-react|calc-php|calc-api|sandbox|verify-php" >&2; exit 1; fi
+	@if [ -z "$(APP)" ]; then echo "usage: make app APP=calc-static|calc-react|calc-php|calc-api|sandbox|verify-php" >&2; exit 1; fi
 	./scripts/run-app.sh "$(APP)"
 
 check:

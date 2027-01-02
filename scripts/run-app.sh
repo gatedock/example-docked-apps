@@ -6,11 +6,17 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 name="${1:-}"
 
 usage() {
-  echo "usage: $0 calc-react|calc-php|calc-api|sandbox|verify-php" >&2
+  echo "usage: $0 calc-static|calc-react|calc-php|calc-api|sandbox|verify-php" >&2
   exit 1
 }
 
 case "$name" in
+  calc-static)
+    cd "$root/calc-static"
+    npm install
+    npm run build
+    exec npx --yes serve dist -l 3000
+    ;;
   calc-react)
     cd "$root/calc-react"
     npm install

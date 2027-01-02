@@ -11,6 +11,7 @@ services:
       - GATEDOCK_PUBLIC_URL=http://localhost:8080
       - GATEDOCK_DEV=true
     depends_on:
+      - calc-static
       - calc-react
       - calc-php
       - calc-api
@@ -21,6 +22,11 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  calc-static:
+    build: ./calc-static
+    expose:
+      - "8095"
 
   calc-react:
     build: ./calc-react
@@ -68,6 +74,7 @@ services:
         echo "Waiting for GateDock health…"
         until curl -sf --connect-timeout 2 --max-time 5 http://gatedock:8080/healthz >/dev/null; do sleep 1; done
         echo "Waiting for example Docked Apps…"
+        until curl -sf --connect-timeout 2 --max-time 5 http://calc-static:8095/.well-known/gatedock/metadata.json >/dev/null; do sleep 1; done
         until curl -sf --connect-timeout 2 --max-time 5 http://calc-react:8091/.well-known/gatedock/metadata.json >/dev/null; do sleep 1; done
         until curl -sf --connect-timeout 2 --max-time 5 http://calc-php:8092/gatedock-metadata.php >/dev/null; do sleep 1; done
         until curl -sf --connect-timeout 2 --max-time 5 http://calc-api:8093/.well-known/gatedock/metadata.json >/dev/null; do sleep 1; done
@@ -89,6 +96,7 @@ services:
           fi
           curl -sf -b /tmp/cj -X POST "http://gatedock:8080/apps/inventory/api/apps/$$id/refresh" >/dev/null
         }
+        register calc '{"id":"calc","base_url":"http://calc-static:8095"}'
         register calc-react '{"id":"calc-react","base_url":"http://calc-react:8091"}'
         register calc-php '{"id":"calc-php","base_url":"http://calc-php:8092","metadata_url":"http://calc-php:8092/gatedock-metadata.php"}'
         register calc-api '{"id":"calc-api","base_url":"http://calc-api:8093"}'
