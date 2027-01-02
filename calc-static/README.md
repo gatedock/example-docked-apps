@@ -57,7 +57,7 @@ Leave Metadata URL empty. Suggested App ID: `calc`.
 make dev ARGS='--app calc=http://localhost:3000'
 ```
 
-The repo Compose stack (`make up`) starts this app on the Compose network as `calc-static` and registers it as `calc`. Sign in at http://localhost:8080 with `admin` / `admin` and open **Calculators → Calculator**.
+The repo Compose stack (`make up`) starts this app on the Compose network as `calc-static` and registers it as `calc`. The same files are also served at `/demo/calc/` so CI can dock a path-prefixed Base URL. Sign in at http://localhost:8080 with `admin` / `admin` and open **Calculators → Calculator**.
 
 When GateDock runs in a container and this app runs on the host, use `http://host.lima.internal:3000` with nerdctl / Rancher Desktop, or `http://host.docker.internal:3000` with Docker.
 

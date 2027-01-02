@@ -94,12 +94,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: calc-static/package-lock.json
-
       # Build GateDock from main. The published :edge tag is produced from main,
       # but this job clones main so it does not depend on the GHCR publish lag.
       - name: Build GateDock from gatedock main
@@ -127,29 +121,7 @@ jobs:
         run: python3 scripts/check-docked.py http://127.0.0.1:8080
 
       - name: Dock calc-static from a path-prefixed static server
-        run: |
-          set -euo pipefail
-          cd calc-static
-          npm ci
-          npm run build
-          cd ..
-          rm -rf /tmp/calc-host
-          mkdir -p /tmp/calc-host/demo/calc
-          cp -a calc-static/dist/. /tmp/calc-host/demo/calc/
-          python3 -m http.server 18095 --bind 0.0.0.0 --directory /tmp/calc-host >/tmp/calc-prefix.log 2>&1 &
-          echo $! >/tmp/calc-prefix.pid
-          for i in $(seq 1 50); do
-            if curl -sf http://127.0.0.1:18095/demo/calc/.well-known/gatedock/metadata.json >/dev/null; then
-              break
-            fi
-            sleep 0.2
-          done
-          net=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' "$(docker compose ps -q gatedock)" | head -n1)
-          docker rm -f calc-static-prefix >/dev/null 2>&1 || true
-          docker run -d --name calc-static-prefix --network "$net" \
-            -v /tmp/calc-host:/site:ro -w /site python:3.12-alpine \
-            python -m http.server 8096 --bind 0.0.0.0
-          python3 scripts/check-calc-static-prefix.py http://127.0.0.1:8080 http://calc-static-prefix:8096/demo/calc
+        run: python3 scripts/check-calc-static-prefix.py http://127.0.0.1:8080 http://calc-static:8095/demo/calc
 
       - name: Dump logs on failure
         if: failure()

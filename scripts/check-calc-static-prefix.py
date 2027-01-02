@@ -10,7 +10,7 @@ import urllib.request
 from http.cookiejar import CookieJar
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
-APP_BASE = sys.argv[2] if len(sys.argv) > 2 else "http://calc-static-prefix:8096/demo/calc"
+APP_BASE = sys.argv[2] if len(sys.argv) > 2 else "http://calc-static:8095/demo/calc"
 APP_ID = "calc-demo"
 
 
