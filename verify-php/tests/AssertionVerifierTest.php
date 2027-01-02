@@ -37,16 +37,43 @@ final class AssertionVerifierTest extends TestCase
     {
         $token = $this->sign($this->userClaims());
         $claims = $this->verifier()->verify($token, AssertionVerifier::MODE_USER);
-        $this->assertSame('alice', $claims['username']);
-        $this->assertSame('user', $claims['caller_type']);
+        $this->assertSame('alice', $claims['preferred_username']);
+        $this->assertSame('u1', $claims['sub']);
+        $this->assertSame('user', $claims['gd_caller_type']);
+        $this->assertArrayNotHasKey('uid', $claims);
+        $this->assertArrayNotHasKey('username', $claims);
+        $this->assertArrayNotHasKey('request_id', $claims);
+        $this->assertArrayNotHasKey('caller_type', $claims);
     }
 
     public function testValidDiscoveryAssertion(): void
     {
         $token = $this->sign($this->discoveryClaims());
         $claims = $this->verifier()->verify($token, AssertionVerifier::MODE_DISCOVERY);
-        $this->assertSame('gateway', $claims['caller_type']);
-        $this->assertSame('discovery', $claims['purpose']);
+        $this->assertSame('gateway', $claims['gd_caller_type']);
+        $this->assertSame('discovery', $claims['gd_purpose']);
+        $this->assertArrayNotHasKey('sub', $claims);
+        $this->assertArrayNotHasKey('email', $claims);
+    }
+
+    public function testAnonymousAssertionOmitsSubAndEmail(): void
+    {
+        $token = $this->sign($this->anonymousClaims());
+        $claims = $this->verifier()->verify($token, AssertionVerifier::MODE_USER);
+        $this->assertSame('anonymous', $claims['preferred_username']);
+        $this->assertSame('anonymous', $claims['gd_caller_type']);
+        $this->assertFalse($claims['gd_authenticated']);
+        $this->assertArrayNotHasKey('sub', $claims);
+        $this->assertArrayNotHasKey('email', $claims);
+    }
+
+    public function testFormerClaimNamesRejected(): void
+    {
+        $claims = $this->userClaims();
+        unset($claims['gd_caller_type']);
+        $claims['caller_type'] = 'user';
+        $this->expectException(RuntimeException::class);
+        $this->verifier()->verify($this->sign($claims), AssertionVerifier::MODE_USER);
     }
 
     public function testWrongIssuerRejected(): void
@@ -71,7 +98,7 @@ final class AssertionVerifierTest extends TestCase
         $claims['aud'] = ['https://Verify.Example:443/app/'];
         $verifier = $this->verifier(appId: '', audiences: ['https://verify.example/app']);
         $got = $verifier->verify($this->sign($claims), AssertionVerifier::MODE_USER);
-        $this->assertSame('alice', $got['username']);
+        $this->assertSame('alice', $got['preferred_username']);
     }
 
     public function testExpiredTokenRejected(): void
@@ -104,7 +131,7 @@ final class AssertionVerifierTest extends TestCase
         $verifier = $this->verifier(httpGet: $httpGet);
         $token = $this->sign($this->userClaims());
         $claims = $verifier->verify($token, AssertionVerifier::MODE_USER);
-        $this->assertSame('alice', $claims['username']);
+        $this->assertSame('alice', $claims['preferred_username']);
         $this->assertSame(2, $fetches);
     }
 
@@ -115,7 +142,7 @@ final class AssertionVerifierTest extends TestCase
         $verifier = $this->verifier(skipAudience: true);
         $this->assertTrue($verifier->skipAudience());
         $got = $verifier->verify($this->sign($claims), AssertionVerifier::MODE_USER);
-        $this->assertSame('alice', $got['username']);
+        $this->assertSame('alice', $got['preferred_username']);
     }
 
     public function testUserTokenRejectedOnDiscovery(): void
@@ -173,13 +200,33 @@ final class AssertionVerifierTest extends TestCase
             'iat' => $now,
             'exp' => $now + 60,
             'jti' => 'req-1',
-            'uid' => 'u1',
-            'username' => 'alice',
+            'sub' => 'u1',
+            'preferred_username' => 'alice',
             'email' => 'alice@example.com',
             'name' => 'Alice',
-            'caller_type' => 'user',
-            'authenticated' => true,
-            'request_id' => 'req-1',
+            'gd_caller_type' => 'user',
+            'gd_principal_type' => 'user',
+            'gd_authenticated' => true,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function anonymousClaims(): array
+    {
+        $now = time();
+        return [
+            'iss' => 'https://gatedock.example',
+            'aud' => ['verify-php', 'http://verify-php:8094'],
+            'iat' => $now,
+            'exp' => $now + 60,
+            'jti' => 'anon-1',
+            'preferred_username' => 'anonymous',
+            'name' => 'Anonymous',
+            'gd_caller_type' => 'anonymous',
+            'gd_principal_type' => 'anonymous',
+            'gd_authenticated' => false,
         ];
     }
 
@@ -195,8 +242,9 @@ final class AssertionVerifierTest extends TestCase
             'iat' => $now,
             'exp' => $now + 60,
             'jti' => 'disc-1',
-            'caller_type' => 'gateway',
-            'purpose' => 'discovery',
+            'gd_caller_type' => 'gateway',
+            'gd_purpose' => 'discovery',
+            'gd_authenticated' => false,
         ];
     }
 

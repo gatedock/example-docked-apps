@@ -16,6 +16,16 @@ import urllib.error
 import urllib.request
 from http.cookiejar import CookieJar
 
+FORBIDDEN_CLAIMS = (
+    "uid",
+    "username",
+    "request_id",
+    "caller_type",
+    "principal_type",
+    "authenticated",
+    "purpose",
+)
+
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
 
 EXPECTED_APPS = {
@@ -38,6 +48,20 @@ EXPECTED_NAV = {
 def fail(msg: str) -> None:
     print(f"validate failed: {msg}", file=sys.stderr)
     raise SystemExit(1)
+
+
+def assert_user_assertion_claims(claims: dict, where: str) -> None:
+    for key in FORBIDDEN_CLAIMS:
+        if key in claims:
+            fail(f"{where} still has former claim {key}")
+    if not str(claims.get("sub") or "").strip():
+        fail(f"{where} missing sub for signed-in user: {claims!r}")
+    if claims.get("preferred_username") != "admin":
+        fail(f"{where} preferred_username={claims.get('preferred_username')!r}, expected 'admin'")
+    if claims.get("gd_caller_type") != "user":
+        fail(f"{where} gd_caller_type={claims.get('gd_caller_type')!r}, expected 'user'")
+    if not str(claims.get("jti") or "").strip():
+        fail(f"{where} missing jti")
 
 
 def main() -> None:
@@ -143,6 +167,29 @@ def main() -> None:
     except urllib.error.HTTPError as exc:
         fail(f"GET /apps/calc-react/ui/calc-react.js -> {exc.code}")
     print("ok  calc-react mounted script module loads")
+
+    _, sandbox_whoami = call("GET", "/apps/sandbox/api/whoami")
+    if not isinstance(sandbox_whoami, dict):
+        fail(f"sandbox whoami was not an object: {sandbox_whoami!r}")
+    decoded = sandbox_whoami.get("assertion_unverified")
+    claims = decoded.get("claims") if isinstance(decoded, dict) else None
+    if not isinstance(claims, dict):
+        fail(f"sandbox whoami missing decoded assertion claims: {sandbox_whoami!r}")
+    assert_user_assertion_claims(claims, "sandbox assertion")
+    print("ok  sandbox assertion uses JWT/OIDC claim names")
+
+    _, verify_whoami = call("GET", "/apps/verify-php/api/whoami")
+    if not isinstance(verify_whoami, dict):
+        fail(f"verify-php whoami was not an object: {verify_whoami!r}")
+    verify_claims = verify_whoami.get("claims")
+    if not isinstance(verify_claims, dict):
+        fail(f"verify-php whoami missing claims: {verify_whoami!r}")
+    assert_user_assertion_claims(verify_claims, "verify-php assertion")
+    if verify_whoami.get("preferred_username") != "admin":
+        fail(f"verify-php whoami preferred_username={verify_whoami.get('preferred_username')!r}")
+    if not str(verify_whoami.get("sub") or "").strip():
+        fail(f"verify-php whoami missing sub: {verify_whoami!r}")
+    print("ok  verify-php assertion uses JWT/OIDC claim names")
     print("all example Docked Apps registered healthy with expected Pages")
 
 

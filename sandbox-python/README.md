@@ -84,6 +84,20 @@ The Gateway sends both plain identity headers and the assertion:
 | `X-GateDock-Assertion` | 60-second Ed25519 JWT with the same identity; `aud` is the instance id |
 | `X-GateDock-Embedded` | `1` when rendered inside the Web Console |
 
+The assertion JWT uses JWT/OIDC claim names where one fits, and `gd_`-prefixed names for GateDock-specific claims:
+
+| Claim | Meaning |
+|---|---|
+| `sub` | Principal ID. Omitted for anonymous callers. |
+| `preferred_username` | Username. Anonymous: `anonymous`. |
+| `email` | Email. Omitted when empty. |
+| `name` | Display name. |
+| `gd_caller_type` | How this hop authenticated (`user`, `pat`, `obo`, `service`, `anonymous`). |
+| `gd_principal_type` | IAM principal kind of `sub`. |
+| `gd_authenticated` | `true` when signed in, `false` for anonymous. |
+| `jti` | Assertion id and Gateway request id. There is no `request_id` claim. |
+| `iss`, `aud`, `exp`, `iat` | Standard registered claims. |
+
 The Gateway strips any `X-GateDock-*` headers, cookies, and `Authorization` sent by the caller before
 adding its own, so a caller cannot spoof them. Header names are case-insensitive; Python displays
 them in canonical form, for example `X-Gatedock-User`.

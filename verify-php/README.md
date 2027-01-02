@@ -1,6 +1,6 @@
 # PHP Assertion Verifier
 
-Server-rendered Docked App that verifies the Gateway `X-GateDock-Assertion` Ed25519 JWT on every request. Discovery documents require `caller_type=gateway`. Pages and the JSON API require a user assertion. GateDock uses the metadata fetch as the health check; the discovery handler returns 503 if a required check fails.
+Server-rendered Docked App that verifies the Gateway `X-GateDock-Assertion` Ed25519 JWT on every request. Discovery documents require `gd_caller_type=gateway` and `gd_purpose=discovery`. Pages and the JSON API require a user assertion. GateDock uses the metadata fetch as the health check; the discovery handler returns 503 if a required check fails.
 
 This is the example to copy when a Docked App must not trust unsigned identity headers. The calculator and sandbox apps in this repository are intentionally open demos and do not verify assertions.
 
@@ -23,7 +23,24 @@ This is the example to copy when a Docked App must not trust unsigned identity h
 3. Check `iss` is in `GATEDOCK_ISSUERS` (comma-separated).
 4. Check `aud` (string or array) contains `GATEDOCK_APP_ID` or any of `GATEDOCK_AUDIENCES` (comma-separated base URLs). URL audiences are normalized: lowercase scheme and host, drop the default port and a trailing slash.
 5. Check `exp` with a few seconds of leeway.
-6. Discovery endpoints require `caller_type == gateway`. Other routes require a user assertion.
+6. Discovery endpoints require `gd_caller_type == gateway` and `gd_purpose == discovery`. Other routes require a user assertion.
+
+Claim names follow JWT/OIDC where a standard claim fits. GateDock-specific claims use the `gd_` prefix:
+
+| Claim | Meaning |
+|---|---|
+| `sub` | Principal ID. Omitted for anonymous callers and discovery. |
+| `preferred_username` | Username. Anonymous: `anonymous`. |
+| `email` | Email. Omitted when empty, including anonymous callers. |
+| `name` | Display name. |
+| `gd_caller_type` | How this hop authenticated: `user`, `pat`, `obo`, `service`, `anonymous`, or `gateway`. |
+| `gd_principal_type` | IAM principal kind of `sub`. Omitted on discovery. |
+| `gd_authenticated` | `true` for a signed-in caller, `false` for anonymous and discovery. |
+| `gd_purpose` | `discovery` on Gateway discovery assertions. Omitted otherwise. |
+| `jti` | Assertion id and Gateway request id. There is no `request_id` claim. |
+| `iss`, `aud`, `exp`, `iat` | Standard registered claims. |
+
+`/api/whoami` returns `sub` and `email` as JSON `null` when those claims are omitted.
 
 `GATEDOCK_SKIP_AUDIENCE=1` skips the `aud` check and logs a loud startup warning. Use that only on a private network reachable solely by the Gateway. Without `aud`, a compromised app on the same Gateway can replay a user's assertion to another app within its TTL.
 
@@ -114,7 +131,7 @@ RewriteRule ^ /index.php [L]
 
 ## Dock it
 
-The Gateway signs discovery fetches with `X-GateDock-Assertion` (`caller_type=gateway`, `aud` = app id and registered base URL). User assertions use the same audience array.
+The Gateway signs discovery fetches with `X-GateDock-Assertion` (`gd_caller_type=gateway`, `gd_purpose=discovery`, `aud` = app id and registered base URL). User assertions use the same audience array. Anonymous assertions omit `sub` and empty `email`.
 
 With a local GateDock from [gatedock/gatedock](https://github.com/gatedock/gatedock):
 

@@ -42,8 +42,10 @@ use UnexpectedValueException;
  *   4. Check `iss` is in the trusted issuer list.
  *   5. Check `aud` (string or array) contains the app id or a configured URL.
  *   6. Check `exp` (firebase/php-jwt) with a small leeway.
- *   7. Discovery: require `caller_type == gateway`. User pages: require a
- *      non-gateway caller_type.
+ *   7. Discovery: require `gd_caller_type == gateway` and
+ *      `gd_purpose == discovery`. User pages: require a non-gateway
+ *      `gd_caller_type`. `sub` is omitted for anonymous callers and
+ *      discovery; `email` is omitted when empty.
  *
  * Failures throw RuntimeException. Callers should map every failure to HTTP
  * 401 with a short JSON body and must not echo the exception message.
@@ -187,9 +189,10 @@ final class AssertionVerifier
             throw new RuntimeException('audience mismatch');
         }
 
-        $caller = isset($claims['caller_type']) && is_string($claims['caller_type']) ? $claims['caller_type'] : '';
+        $caller = isset($claims['gd_caller_type']) && is_string($claims['gd_caller_type']) ? $claims['gd_caller_type'] : '';
+        $purpose = isset($claims['gd_purpose']) && is_string($claims['gd_purpose']) ? $claims['gd_purpose'] : '';
         if ($mode === self::MODE_DISCOVERY) {
-            if ($caller !== 'gateway') {
+            if ($caller !== 'gateway' || $purpose !== 'discovery') {
                 throw new RuntimeException('discovery requires gateway assertion');
             }
         } else {
