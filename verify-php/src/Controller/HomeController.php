@@ -11,7 +11,7 @@ final class HomeController
     public function handle(array $claims): void
     {
         $embedded = ($_SERVER['HTTP_X_GATEDOCK_EMBEDDED'] ?? '') === '1';
-        $username = is_string($claims['username'] ?? null) ? $claims['username'] : '';
+        $username = is_string($claims['preferred_username'] ?? null) ? $claims['preferred_username'] : '';
         $pretty = json_encode($claims, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         header('Content-Type: text/html; charset=utf-8');
         $userHtml = htmlspecialchars($username !== '' ? $username : '(none)', ENT_QUOTES);

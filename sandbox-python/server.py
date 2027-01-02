@@ -188,10 +188,12 @@ def render_inspector(handler) -> bytes:
   <pre>{html.escape(pretty({k: v for k, v in decoded.items() if k.endswith("_utc")}))}</pre>
   <h3>Raw token</h3>
   <pre style="white-space: pre-wrap; word-break: break-all;">{html.escape(assertion)}</pre>
-  <p>Claim names: <code>uid</code>, <code>username</code>, <code>email</code>, <code>name</code>,
-     <code>caller_type</code>, <code>principal_type</code>, <code>request_id</code>, plus the
+  <p>Claim names: <code>sub</code> (omitted for anonymous callers), <code>preferred_username</code>,
+     <code>email</code> (omitted when empty), <code>name</code>,
+     <code>gd_caller_type</code>, <code>gd_principal_type</code>, <code>gd_authenticated</code>, plus the
      registered <code>iss</code>, <code>aud</code> (the Docked App instance id and normalized base URL), <code>iat</code>,
-     <code>exp</code> (60 seconds after <code>iat</code>) and <code>jti</code>.
+     <code>exp</code> (60 seconds after <code>iat</code>) and <code>jti</code> (the request id; there is no
+     <code>request_id</code> claim). Discovery assertions also carry <code>gd_purpose</code>.
      Public keys: <a href="/.well-known/jwks.json" target="_blank"><code>/.well-known/jwks.json</code></a>
      on the GateDock host.</p>
 """
