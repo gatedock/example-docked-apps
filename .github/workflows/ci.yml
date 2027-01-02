@@ -23,7 +23,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: calc-react/package-lock.json
+          cache-dependency-path: |
+            calc-react/package-lock.json
+            calc-static/package-lock.json
 
       - uses: actions/setup-python@v5
         with:
@@ -35,6 +37,15 @@ jobs:
           extensions: sodium, curl, mbstring
           tools: composer
           coverage: none
+
+      - name: Build calc-static
+        working-directory: calc-static
+        run: |
+          npm ci
+          npm run build
+          test -f dist/ui/calc-static.js
+          test -f dist/.well-known/gatedock/metadata.json
+          test -f dist/index.html
 
       - name: Build calc-react
         working-directory: calc-react
@@ -108,6 +119,9 @@ jobs:
 
       - name: Assert healthy apps and admin nav Pages
         run: python3 scripts/check-docked.py http://127.0.0.1:8080
+
+      - name: Dock calc-static from a path-prefixed static server
+        run: python3 scripts/check-calc-static-prefix.py http://127.0.0.1:8080 http://calc-static:8095/demo/calc
 
       - name: Dump logs on failure
         if: failure()

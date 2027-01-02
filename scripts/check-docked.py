@@ -29,6 +29,7 @@ FORBIDDEN_CLAIMS = (
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
 
 EXPECTED_APPS = {
+    "calc": {"ui_mode": "mounted", "healthy": True},
     "calc-react": {"ui_mode": "mounted", "healthy": True},
     "calc-php": {"ui_mode": "server-rendered", "healthy": True},
     "calc-api": {"ui_mode": "api-only", "healthy": True},
@@ -37,6 +38,7 @@ EXPECTED_APPS = {
 }
 
 EXPECTED_NAV = {
+    ("calc", "Calculator"),
     ("calc-react", "React Calculator"),
     ("calc-php", "PHP Calculator"),
     ("sandbox", "Request Inspector"),
@@ -135,8 +137,12 @@ def main() -> None:
                         fail(f"{app_id} stored roles[{i}] still has slug; use roleId")
                     if not str(role.get("roleId") or "").strip():
                         fail(f"{app_id} stored roles[{i}] missing roleId")
-            if app_id == "calc-react" and not stored.get("defaultScriptModule"):
-                fail("calc-react stored metadata missing defaultScriptModule")
+            if app_id in ("calc", "calc-react") and not stored.get("defaultScriptModule"):
+                fail(f"{app_id} stored metadata missing defaultScriptModule")
+            if app_id == "calc":
+                module = stored.get("defaultScriptModule")
+                if module not in ("./ui/calc-static.js", "ui/calc-static.js", "/ui/calc-static.js"):
+                    fail(f"calc defaultScriptModule={module!r}")
         if app_id == "calc-php":
             meta_url = app.get("metadata_url") or ""
             if not str(meta_url).endswith("/gatedock-metadata.php"):
@@ -156,6 +162,18 @@ def main() -> None:
     if api_pages:
         fail(f"api-only calc-api should not add nav Pages: {api_pages}")
     print("ok  calc-api has no nav Pages")
+
+    req = urllib.request.Request(BASE + "/apps/calc/ui/calc-static.js")
+    try:
+        with opener.open(req, timeout=15) as resp:
+            body = resp.read()
+            if resp.status != 200 or not body:
+                fail(f"calc script module -> {resp.status} ({len(body)} bytes)")
+            if b"mount" not in body:
+                fail("calc script module does not look like a mounted ESM bundle")
+    except urllib.error.HTTPError as exc:
+        fail(f"GET /apps/calc/ui/calc-static.js -> {exc.code}")
+    print("ok  calc mounted script module loads")
 
     # Mounted calc-react: the Console loads defaultScriptModule through the Gateway.
     req = urllib.request.Request(BASE + "/apps/calc-react/ui/calc-react.js")

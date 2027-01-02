@@ -1,0 +1,45 @@
+name: Release calc-static
+
+on:
+  push:
+    tags:
+      - "calc-static-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and attach calc-static dist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: calc-static/package-lock.json
+
+      - name: Build calc-static
+        working-directory: calc-static
+        run: |
+          npm ci
+          npm run build
+          test -f dist/ui/calc-static.js
+          test -f dist/.well-known/gatedock/metadata.json
+
+      - name: Zip dist contents
+        run: |
+          cd calc-static/dist
+          zip -r ../../calc-static-dist.zip .
+
+      - name: Attach zip to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" calc-static-dist.zip --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" calc-static-dist.zip --title "${GITHUB_REF_NAME}" --generate-notes
+          fi
